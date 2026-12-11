@@ -8,6 +8,27 @@ const pct=n=>Number.isFinite(n)?(n*100).toFixed(2)+'%':'Unavailable';
 let current=null,selected=null,sequence=0,wallet=null,walletBusy=false,controller=null;
 function status(text,error=false){$('status').textContent=text;$('status').dataset.error=String(error);}
 function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e;}
+function setPhase(phase,text){
+ const loading=phase==='loading';
+ $('terminal').dataset.phase=phase;
+ $('terminal').setAttribute('aria-busy',String(loading));
+ $('terminal').hidden=phase!=='ready';
+ $('loading').hidden=!loading;
+ $('load-error').hidden=phase!=='error';
+ $('load-text').textContent=loading?'Loading…':'Load pools';
+ status(text,phase==='error');
+}
+function setMetric(id,value,type=money){
+ const target=$(id);
+ target.textContent=type(value);
+ target.dataset.value=Number.isFinite(value)?'estimated':'unavailable';
+}
+function announceExport(text,error=false){
+ const target=$('export-status');
+ target.textContent=text;
+ target.dataset.error=String(error);
+}
+
 function renderSources(el,sources){
  el.replaceChildren(...sources.map(x=>{
   const li=node('li','');
@@ -19,6 +40,7 @@ function renderSources(el,sources){
  }));
 }
 function setFormText(pool){
+ announceExport('');
  $('analysis-title').textContent=pool.venue+' / Position scenario';
  $('fee').value=pool.feeBps==null?'':String(pool.feeBps);
  renderSources($('sources'),pool.sources);
@@ -39,10 +61,8 @@ function renderPools(){
    tr.append(td,node('td',money(pool.tvl)),node('td',money(pool.volume24)),node('td',pct(windowMetrics(pool.candles,current.days,pool.tvl,pool.feeBps,current.windowEnd).il)));
    return tr;
  }));
- if(!wanted.length){
-  const td=node('td','No matching pools available in this response.');td.colSpan=4;
-  const tr=node('tr','');tr.append(td);$('pools').append(tr);
- }
+ $('empty-state').hidden=wanted.length>0;
+ $('pool-table').hidden=wanted.length===0;
  $('analysis').hidden=!selected;
  if(selected)calculate();
  const rwa=current.rwa;
@@ -74,7 +94,10 @@ function calculate(){
   badSize?'Enter an initial size from $1 to $1 billion.':null,
   badFee?'Enter a fee assumption from 0 to 1,000 bps.':null,
  ].filter(Boolean).join(' ');
- $('fees').textContent=money(s.fees);$('il').textContent=money(s.ilUSD);$('net').textContent=money(s.net);$('apr').textContent=pct(m.annualized);
+ const missing=!m.coverage?'A requested daily close is missing. Period estimates are unavailable.':
+   !m.contiguous?'Daily history has a gap. Fees and net are unavailable for this window.':'';
+ const partial=$('partial-state');partial.hidden=!missing;partial.textContent=missing;
+ setMetric('fees',s.fees);setMetric('il',s.ilUSD);setMetric('net',s.net);setMetric('apr',m.annualized,pct);
  $('method').textContent=[selected.note,!m.coverage?'A daily close is missing at a requested endpoint; period estimates are unavailable, not zero.':null,
  m.coverage&&!m.contiguous?'There is a gap in daily candles; the fee estimate is withheld.':null,
  current.mode==='live'&&feeInput===''?'A live fee tier is not supplied; enter a verified assumption to estimate fees.':null,
@@ -94,6 +117,8 @@ function calculate(){
     part.push((5+390*(tc[i]-tc[0])/(tc.at(-1)-tc[0])).toFixed(1)+','+(94-(max===min?.5:(v-min)/(max-min))*87).toFixed(1));
    });flush();
    chart.append(node('b','SOL/USD daily closes · '+money(fc[0])+' → '+money(fc.at(-1))),svg);
+ }else{
+  chart.append(node('b','No chart yet. At least two usable daily closes are needed.'));
  }
 }
 async function load(e){
@@ -102,7 +127,7 @@ async function load(e){
  controller?.abort();controller=new AbortController();
  const mode=$('mode').value,days=$('days').value;
  current=null;selected=null;
- $('terminal').hidden=true;status(mode==='demo'?'Loading synthetic example…':'Querying CoinGecko…');
+ setPhase('loading',mode==='demo'?'Loading synthetic example…':'Waiting for CoinGecko…');
  try{
   const r=await fetch('/api/coingecko/terminal?mode='+mode+'&days='+days,{signal:controller.signal});const body=await r.json();
   if(version!==sequence)return;
@@ -110,17 +135,27 @@ async function load(e){
   if(body?.mode!==mode||body.days!==Number(days)||!Number.isSafeInteger(body.windowEnd)||
      typeof body.pair!=='string'||(mode==='live'&&body.rwa?.state==='synthetic')||!Array.isArray(body.pools)||!body.pools.every(p=>Array.isArray(p?.candles)&&Array.isArray(p?.sources)))
      throw new Error('Received an unexpected snapshot. No results were shown.');
-  current=body;renderPools();$('terminal').hidden=false;
-  status((body.mode==='demo'?'Synthetic demo · ':'CoinGecko snapshot · ')+body.pair+' · '+body.days+' days');
+  current=body;renderPools();
+  setPhase('ready',(body.mode==='demo'?'Synthetic demo · ':'CoinGecko snapshot · ')+body.pair+' · '+body.days+' days');
  }catch(e){
   if(version!==sequence)return;
-  current=null;selected=null;$('terminal').hidden=true;
-  status(e instanceof SyntaxError?'The server returned an unreadable response. Try again.':e.message||'Data could not be loaded.',true);
+  current=null;selected=null;
+  setPhase('error',e instanceof SyntaxError?'The server returned an unreadable response. Try again.':e.message||'Data could not be loaded.');
  }
 }
 $('filters').addEventListener('submit',load);
+$('retry').addEventListener('click',()=>{
+ $('load').focus?.();return load();
+});
+$('empty-retry').addEventListener('click',()=>{
+ $('load').focus?.();return load();
+});
+$('use-demo').addEventListener('click',()=>{
+ $('mode').value='demo';$('load').focus?.();return load();
+});
 $('historical').addEventListener('change',renderPools);
-$('position').addEventListener('input',calculate);$('fee').addEventListener('input',calculate);
+$('position').addEventListener('input',()=>{announceExport('');calculate();});
+$('fee').addEventListener('input',()=>{announceExport('');calculate();});
 $('wallet').addEventListener('click',async()=>{
  if(walletBusy)return;
  const provider=wallet??window.phantom?.solana??window.solflare;
@@ -130,7 +165,8 @@ $('wallet').addEventListener('click',async()=>{
   return;
  }
  walletBusy=true;
- $('wallet').disabled=true;
+ $('wallet').setAttribute('aria-disabled','true');
+ $('wallet-state').textContent=action==='disconnect'?'Waiting for the wallet to disconnect…':'Waiting for wallet authorization…';
  try{
   const result=await provider[action]();
   if(action==='disconnect'){
@@ -144,14 +180,21 @@ $('wallet').addEventListener('click',async()=>{
   }
  }catch{
   $('wallet-state').textContent=action==='disconnect'?'Disconnect failed. Your wallet may still be connected.':'Wallet connection not completed. Continue with manual sizing.';
- }finally{walletBusy=false;$('wallet').disabled=false;}
+ }finally{walletBusy=false;$('wallet').setAttribute('aria-disabled','false');}
 });
 $('export').addEventListener('click',()=>{
  if(!selected)return;
  const {metrics:m,estimate:s,size,fee,feeInput}=getScenarioInputs();
  const rwa=current.rwa;
  const memo=['# Risk Ledger scenario','Source mode: '+(current.mode==='demo'?'synthetic demonstration, not real data':'CoinGecko snapshot'),'Pair: '+current.pair,'Pool: '+selected.id+' / '+selected.venue,'Window: '+current.days+' days','Initial size: '+(size===null?'Unavailable — enter $1 to $1 billion':money(size)),'Fee assumption: '+(fee===null?(feeInput?'Unavailable — invalid input':'Not entered'):fee+' bps'),'Fee estimate: '+money(s.fees),'IL vs hold: '+money(s.ilUSD),'Net vs hold: '+money(s.net),'Annualized fee estimate: '+pct(m.annualized),...basisMemo(rwa),'', $('method').textContent,'','## Sources',...selected.sources.map(x=>'- '+x.path+' · '+x.at),...(rwa?.sources??[]).map(x=>x.url?'- '+x.label+' · '+x.url:'- '+x.label+' · '+x.source+' · observed '+x.at+' · retrieved '+x.retrievedAt),'','Data by CoinGecko API for live mode. No transaction created. Not financial advice.'].join('\n');
- const url=URL.createObjectURL(new Blob([memo],{type:'text/markdown'}));const a=node('a','');a.href=url;a.download='risk-ledger-memo.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ let url;
+ try{
+  url=URL.createObjectURL(new Blob([memo],{type:'text/markdown'}));
+  const a=node('a','');a.href=url;a.download='risk-ledger-memo.md';a.click();
+  announceExport('Memo prepared. Check your browser downloads.');
+ }catch{
+  announceExport('Could not prepare the memo. Try exporting again.',true);
+ }finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);}
 });
 load();
 

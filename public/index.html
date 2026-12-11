@@ -1,20 +1,66 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Solana liquidity and basis risk, with the assumptions on the page."><title>Risk Ledger · Solana LP terminal</title><link rel="stylesheet" href="/styles.css"><script type="module" src="/ui.mjs"></script></head><body>
-<header class="top"><a href="/" class="brand" aria-label="Risk Ledger home"><span aria-hidden="true">◫</span> RISK LEDGER</a><span class="overline">Solana / Research terminal</span></header>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Solana liquidity and basis risk, with the assumptions on the page."><title>Risk Ledger · Solana LP terminal</title><link rel="stylesheet" href="/styles.css"><script type="module" src="/ui.mjs"></script></head>
+<body>
+<a class="skip" href="#filters">Skip to pool filters</a>
+<header class="top">
+  <a href="/" class="brand" aria-label="Risk Ledger home"><span class="sigil" aria-hidden="true"><i></i><i></i><i></i></span><span>Risk<strong>Ledger</strong></span></a>
+  <span class="top-context"><span>Solana research</span><span class="pill">Read only</span></span>
+</header>
 <main>
-<section class="intro"><p class="overline">01 / Liquidity research</p><h1>Read the risk<br><em>behind the yield.</em></h1><p>Separate estimated fee income from impermanent loss. Compare against holding, then export the assumptions with the numbers.</p></section>
-<form id="filters" class="toolbar"><label>Pair<select id="pair"><option>SOL / USDC</option></select></label><label>Window<select id="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label><label>Source<select id="mode"><option value="demo">Synthetic demo</option><option value="live">Live CoinGecko</option></select></label><button class="primary">Load pools</button></form>
-<p id="status" role="status" aria-live="polite"></p><section id="terminal" hidden>
-<section class="card"><div class="section-head"><div><p class="overline">01 / Pair comparison</p><h2>Same pair, different pools</h2></div><label class="check"><input id="historical" type="checkbox"> Include historical example</label></div>
-<p id="coverage"></p><div class="scroller" tabindex="0" aria-label="Pool comparison" role="region"><table><thead><tr><th scope="col">Pool</th><th scope="col">TVL</th><th scope="col">24h volume</th><th scope="col">50/50 IL est.</th></tr></thead><tbody id="pools"></tbody></table></div>
-</section>
-<section class="card" id="analysis" hidden><div class="section-head"><div><p class="overline">02 / Position scenario</p><h2 id="analysis-title">Position scenario</h2></div><button type="button" id="wallet">Connect wallet (optional)</button></div>
-<p id="wallet-state" role="status">Wallet is optional. Position sizing is manual; nothing is signed.</p>
-<div class="inputs"><label>Initial position · USD<input id="position" aria-describedby="scenario-feedback" type="number" min="1" max="1000000000" step="any" value="1000"></label><label>Fee assumption · bps<input id="fee" aria-describedby="scenario-feedback" type="number" min="0" max="1000" step="any" placeholder="Enter verified fee tier"></label></div>
-<p id="scenario-feedback" role="status"></p>
-<div class="metrics"><div><span>Period fee estimate</span><strong id="fees">—</strong></div><div><span>IL vs hold</span><strong id="il">—</strong></div><div><span>Net vs hold</span><strong id="net">—</strong></div><div><span>Annualized fee est.</span><strong id="apr">—</strong></div></div>
-<p id="method"></p><div id="chart"></div><details><summary>Data sources</summary><ul id="sources"></ul></details>
-<div class="actions"><button id="export" type="button" class="primary">Export risk memo</button><button disabled>Signing not supported</button></div></section>
-<section class="card" id="basis"><div><p class="overline">03 / Tokenized assets</p><h2>SPYx / NYSE Arca SPY</h2></div><p id="basis-note"></p><div class="metrics" id="basis-metrics" hidden><div><span>SPYx · USD per scaled token</span><strong id="mark">—</strong><small id="mark-when"></small></div><div><span>SPY · USD per share</span><strong id="reference">—</strong><small id="reference-when"></small></div><div><span>Premium / discount</span><strong id="premium">—</strong></div></div><details><summary>Asset, quote and methodology evidence</summary><ul id="basis-sources"></ul></details></section>
-</section></main><footer><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a><span>Demo data is synthetic. Estimates are not financial advice.</span></footer>
-</body></html>
+  <section class="intro" aria-labelledby="terminal-title">
+    <div class="intro-content"><p class="eyebrow"><span>FIELD NOTE 01</span><span>LIQUIDITY RESEARCH</span></p>
+    <h1 id="terminal-title">Read the risk<br>behind the <em>yield.</em></h1>
+    <p class="lede">Separate estimated fees from impermanent loss. Compare pools, check the inputs, and take the evidence with you.</p></div>
+    <aside class="intro-art" aria-label="Analysis steps">
+      <div class="art-grid" aria-hidden="true">
+        <svg viewBox="0 0 360 160" preserveAspectRatio="xMidYMid meet"><path d="M0 135L48 135 78 111 115 120 157 69 199 86 244 46 287 58 344 17"/><path d="M0 143L48 142 86 132 112 134 156 110 198 123 236 110 277 113 344 79"/><circle cx="244" cy="46" r="5"/><circle cx="344" cy="17" r="5"/></svg>
+      </div>
+      <div class="art-caption"><span class="eyebrow">01 / 03</span><span>Compare → size → export</span></div>
+    </aside>
+  </section>
+  <section class="workspace" aria-label="Research workspace">
+    <noscript><p class="state-panel">Enable JavaScript to use the interactive Risk Ledger workbench.</p></noscript>
+    <form id="filters" class="toolbar" tabindex="-1">
+      <div class="toolbar-heading"><span class="eyebrow">SNAPSHOT</span><strong>Set the window</strong></div>
+      <label>Pair<select id="pair" aria-label="Pair"><option>SOL / USDC</option></select></label>
+      <label>Window<select id="days" aria-label="Window"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
+      <label>Source<select id="mode" aria-label="Source"><option value="demo">Synthetic demo</option><option value="live">Live CoinGecko</option></select></label>
+      <button class="primary" id="load"><span id="load-text">Load pools</span><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M4 12l8-8M5 4h7v7"/></svg></button>
+    </form>
+    <div class="snapshot-status"><span class="state-dot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">Preparing snapshot…</p></div>
+    <section class="state-panel loading-panel" id="loading" hidden aria-label="Loading snapshot"><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div><h2>Loading snapshot</h2><p>Waiting for the selected source. No estimates are shown until it responds.</p></div></section>
+    <section class="state-panel error-panel" id="load-error" hidden aria-label="Snapshot error"><div class="state-symbol" aria-hidden="true">!</div><div><h2>Snapshot unavailable</h2><p>Nothing was substituted. Retry the selected source, or open synthetic examples instead.</p><div class="actions"><button id="retry" type="button" class="primary">Try again</button><button id="use-demo" type="button">Open synthetic demo</button></div></div></section>
+    <div id="terminal" class="ledger-grid" hidden aria-label="Liquidity analysis">
+      <section class="card pools-card" aria-labelledby="pools-title">
+        <div class="section-head"><div><p class="eyebrow">01 / PAIR COMPARISON</p><h2 id="pools-title">Same pair, different pools</h2></div><label class="check"><input id="historical" type="checkbox"> Include historical example</label></div>
+        <p class="coverage" id="coverage"></p><div class="empty-panel" id="empty-state" hidden><strong>No matching pools</strong><p>This snapshot did not return a SOL / USDC pool. Retry the selected source or load a different window.</p><button id="empty-retry" type="button">Reload snapshot</button></div>
+        <p class="scroll-hint">Scroll horizontally to see all pool metrics.</p><div class="scroller" id="pool-table" tabindex="0" aria-label="Pool comparison" role="region"><table><thead><tr><th scope="col">Pool</th><th scope="col">TVL</th><th scope="col">24h volume</th><th scope="col">50/50 IL est.</th></tr></thead><tbody id="pools"></tbody></table></div>
+      </section>
+      <section class="card analysis-card" id="analysis" hidden aria-labelledby="analysis-title">
+        <div class="section-head"><div><p class="eyebrow">02 / POSITION SCENARIO</p><h2 id="analysis-title">Position scenario</h2></div><button type="button" id="wallet">Connect wallet (optional)</button></div>
+        <p id="wallet-state" class="small-help" role="status">Position sizing is manual. Wallet connection does not request a signature.</p>
+        <div class="inputs"><label>Initial position · USD<input id="position" aria-describedby="scenario-feedback" type="number" min="1" max="1000000000" step="any" value="1000"></label><label>Fee assumption · bps<input id="fee" aria-describedby="scenario-feedback" type="number" min="0" max="1000" step="any" placeholder="Enter verified fee tier"></label></div>
+        <p id="scenario-feedback" role="status"></p>
+        <p id="partial-state" class="partial-panel" role="status" hidden></p>
+        <div class="metrics scenario-metrics"><div><span>Period fee estimate</span><strong id="fees">—</strong></div><div><span>IL vs hold</span><strong id="il">—</strong></div><div class="net"><span>Net vs hold</span><strong id="net">—</strong></div><div><span>Annualized fee est.</span><strong id="apr">—</strong></div></div>
+        <div class="chart" id="chart"></div>
+        <details><summary>Method and data sources</summary><p id="method"></p><ul id="sources"></ul></details>
+        <div class="actions export-actions"><button id="export" type="button" class="primary">Export risk memo <svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 3v10m-4-4 4 4 4-4"/></svg></button><span class="small-help">Markdown · no transaction created</span></div>
+        <p id="export-status" class="export-status" role="status"></p>
+      </section>
+      <section class="card basis-card" id="basis" aria-labelledby="basis-title">
+        <p class="eyebrow">03 / TOKENIZED ASSETS</p><h2 id="basis-title">SPYx / NYSE Arca SPY</h2>
+        <p id="basis-note"></p>
+        <div class="basis-metrics" id="basis-metrics" hidden>
+          <div class="basis-result"><span>Premium / discount</span><strong id="premium">—</strong></div>
+          <div class="basis-pair"><div><span>SPYx · per scaled token</span><strong id="mark">—</strong><small id="mark-when"></small></div><div><span>SPY · per share</span><strong id="reference">—</strong><small id="reference-when"></small></div></div>
+        </div>
+        <details><summary>Asset and quotation evidence</summary><ul id="basis-sources"></ul></details>
+      </section>
+    </div>
+  </section>
+</main>
+<footer><div><strong>Risk Ledger</strong><span>Estimates are not financial advice.</span></div><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a></footer>
+</body>
+</html>

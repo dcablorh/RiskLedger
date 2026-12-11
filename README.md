@@ -43,3 +43,7 @@ Built: standalone local app, synthetic risk walkthrough, read-only CoinGecko ada
 
 Not yet verified or shipped: real Analyst-key smoke, specific live tokenized stock pair or historical observation feed, inactive series, true venue-specific fee adapters, wallet connection on a real device, live deploy, public repository, video and submission. No deploy, wallet action, or live transaction is needed for the local walkthrough.
 
+
+## Interface and motion
+
+The desktop workbench groups pool discovery, scenario and price evidence in one screen; the phone layout stacks the same sections. The scale wave appears only while a request is unresolved. Load errors and empty results have separate messages and explicit retry paths. Partial history withholds the affected estimates and describes why. The export status says the memo was prepared, not that a browser saved it. The 180 ms control feedback and 240 ms, 6 px result reveal are turned off for reduced-motion users; loading, error and export text remains visible.
