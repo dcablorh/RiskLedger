@@ -11,10 +11,11 @@ Open **Synthetic demo** first. Select 7, 30 or 90 days, press Load pools, choose
 
 ## Live data
 
-1. Copy `.env.example` to `.env`; set `COINGECKO_API_KEY` to a CoinGecko Pro key on the server and restart.
+1. Copy `.env.example` to `.env`; set `COINGECKO_API_KEY` to a CoinGecko Pro/Analyst key on the server and restart. Optional: `COINGECKO_BASE_URL` (allowlisted `https://pro-api.coingecko.com/api/v3` or `https://api.coingecko.com/api/v3`).
 2. Select **Live CoinGecko**. The local `/api/coingecko/terminal` route uses onchain Solana Top Pools by Token Address with wrapped SOL, filters by the exact SOL and USDC mints, and requests full-day historical SOL/USD OHLCV for up to four pools. It prefers one pool per venue before adding a second pool. Discovery is limited to the first top-pool page. App citations include API endpoint and retrieval time. Cash values are likewise not trade quotes.
 3. Live LP data and basis are separate. The app does not show live SPYx / SPY basis. The former generic reference environment variables have been removed: a CoinGecko crypto ID cannot be assumed to supply an independent NYSE Arca share price.
-4. Server-only API key with a fixed Pro hostname, redirect disabled, a 45-second request cache and a bounded set of read endpoints. Secret is not returned on errors. Live access failures remain live failures; fixture values never fill them in. Confirm real plan access and rate limits before hosting.
+4. Server-only API key with an allowlisted hostname, redirect disabled, a 45-second request cache and a bounded set of read endpoints. Secret is not returned on errors (`GET /api/live/status` reports key presence only). Live access failures remain live failures; fixture values never fill them in. Confirm real plan access and rate limits before hosting.
+5. Smoke: `npm run smoke:live` writes JSON under `artifacts/live-smoke/` (gitignored). Without a key it proves fail-closed HTTP 503 and does not invent TVL/IL/prices. With a key it records observed SOL/USDC pools and citations.
 
 ## SPYx / NYSE Arca SPY evidence
 
