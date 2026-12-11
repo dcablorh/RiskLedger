@@ -79,6 +79,10 @@ test('live rejects disallowed CoinGecko base URLs and never fabricates pools',as
   ()=>live(7,{COINGECKO_API_KEY:'example-test-secret',COINGECKO_BASE_URL:'https://evil.example/api/v3'},()=>assert.fail('must not fetch')),
   /allowlisted/i,
  );
+ const {resolveCoinGeckoBase}=await import('../server.mjs');
+ assert.equal(resolveCoinGeckoBase({}),'https://pro-api.coingecko.com/api/v3');
+ assert.equal(resolveCoinGeckoBase({COINGECKO_BASE_URL:''}),'https://pro-api.coingecko.com/api/v3');
+ assert.equal(resolveCoinGeckoBase({COINGECKO_BASE_URL:'https://api.coingecko.com/api/v3'}),'https://api.coingecko.com/api/v3');
 });
 
 

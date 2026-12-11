@@ -1,9 +1,23 @@
+# ≤3 min demo script — Risk Ledger (fail-closed)
 
-# Demo draft (under 3 minutes)
+Record with the footer **Data by CoinGecko API** visible. Prefer **Synthetic demo** for numbers; show Live only to prove honesty if the Analyst key is not bound.
 
-- 0:00–0:25: Explain why fee APR alone hides LP loss. Start with the source badge visible.
-- 0:25–1:20: Load SOL/USDC, choose a window and a pool, contrast fees with IL versus hold; show the data-source disclosure. If using Live, verify the exact fee tier from the pool, then enter it. If the key is unavailable, explicitly record as a synthetic walkthrough.
-- 1:20–1:45: Show the inactive-history limitation. Do not present the historical example as a failed real pool.
-- 1:45–2:20: Inspect the basis card (say explicitly that the +1.00% SPYx / NYSE Arca SPY comparison uses two made-up prices; the citations verify product identity and method, not prices).
-- 2:20–2:50: Change position size, export the risk memo, and make clear the app did not send, sign or construct a transaction.
+| Time (UTC clock ok) | On camera |
+|---------------------|-----------|
+| **0:00–0:20** | Problem: marketing fee APR hides path-dependent IL; survivor dashboards drop dead pools. Name the product **Risk Ledger**. |
+| **0:20–1:10** | Source = **Synthetic demo**, window 30d → **Load pools** → pick a pool → set position USD + fee bps → point at fee estimate, IL vs hold, net. Say aloud: “These figures are synthetic fixtures, not live CoinGecko.” |
+| **1:10–1:35** | Check **Include historical example**. State clearly: fictional row, **not** proof a real pool failed or that CoinGecko retained dead-pool history. |
+| **1:35–2:05** | SPYx / NYSE Arca SPY card. Say: “**+1.00% uses two made-up prices.** Citations verify product identity and method only — not a live basis quote.” |
+| **2:05–2:35** | Switch Source to **Live CoinGecko** → Load. **If no key:** show the fail-closed error (“server-side CoinGecko Pro key…”) and that demo was **not** substituted. **If key bound:** show real SOL/USDC pools + citations; enter fee tier yourself (upstream does not invent it). |
+| **2:35–3:00** | **Export risk memo** → open Markdown → attribution line + “No transaction created.” Close: CoinGecko (when keyed) cites the path; Solana mint identity is explicit; this build does not sign or settle. |
 
+## Do not say on camera
+
+- That synthetic APR/IL is live market data  
+- “Survivorship-free” without a retained dead/delisted series proof  
+- That SPYx/SPY prices are live  
+- That wallet connect moved funds or built a rebalance tx  
+
+## After recording
+
+Paste the unlisted video URL into the README **Demo video link** line and the Earn Trading form.

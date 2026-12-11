@@ -42,7 +42,8 @@ class UpstreamError extends Error { constructor(status,message) {super(message);
 
 /** Resolve and allowlist CoinGecko API root. Never invent a host. */
 export function resolveCoinGeckoBase(env=process.env) {
-  const raw=(env.COINGECKO_BASE_URL??DEFAULT_BASE).trim().replace(/\/+$/u,'');
+  const configured=typeof env.COINGECKO_BASE_URL==='string'?env.COINGECKO_BASE_URL.trim():'';
+  const raw=(configured||DEFAULT_BASE).replace(/\/+$/u,'');
   if (!ALLOWED_BASES.has(raw)) {
     throw new UpstreamError(500,'COINGECKO_BASE_URL must be an allowlisted CoinGecko API root.');
   }
@@ -104,7 +105,12 @@ function apiKeyHeader(base, key) {
 export async function live(days, env=process.env, fetcher=fetch, now=Date.now()) {
  const key=env.COINGECKO_API_KEY?.trim();
  if (!key) throw new UpstreamError(503,'Live access needs a server-side CoinGecko Pro key. Demo data is available separately.');
- const BASE=resolveCoinGeckoBase(env);
+  let BASE;
+  try { BASE=resolveCoinGeckoBase(env); }
+  catch (e) {
+    if (e instanceof UpstreamError) throw e;
+    throw new UpstreamError(500,'COINGECKO_BASE_URL must be an allowlisted CoinGecko API root.');
+  }
  // Allowlisted request paths only; no caller-supplied endpoint or host.
  async function cg(path){
    const cacheKey=BASE+path;
