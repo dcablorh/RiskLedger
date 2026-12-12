@@ -3,6 +3,8 @@
 **Track:** Trading & Financial Markets (Long Tail)  
 Independent entry: compare estimated LP fees versus a 50/50 hold baseline, inspect a tokenized-asset basis scenario, and export a risk memo. No trading, transaction construction, settlement, or signing.
 
+**Live demo:** https://risk-ledger-nine.vercel.app (choose **Live CoinGecko** → Load pools; the key is held server-side in Vercel env vars).
+
 > **Honesty:** Synthetic demo is labeled and is **not** CoinGecko data. Live CoinGecko mode is **fail-closed** without a server key — it never invents TVL, IL, volume, or prices. Live SPYx / NYSE Arca SPY prices are not shipped; the +1.00% basis card uses synthetic prices with identity citations only.
 
 ---
@@ -69,14 +71,17 @@ Estimates are not financial advice.
 
 ## Screenshots
 
-Placeholders for the ≤3 min video / Earn form (capture after UI polish):
+Captured at 1440×900 from the live deploy (https://risk-ledger-nine.vercel.app), Source = **Live CoinGecko**, SOL / USDC, 30 days.
 
-1. `docs/screenshots/01-terminal-demo.png` — Synthetic demo pool table + IL/fee scenario  
-2. `docs/screenshots/02-live-fail-closed.png` — Live CoinGecko with key missing (honest error, no fake numbers)  
-3. `docs/screenshots/03-rwa-basis.png` — SPYx / SPY card with synthetic-price disclaimer + citations  
-4. `docs/screenshots/04-risk-memo.png` — Exported Markdown memo header + attribution line  
+1. [`01-terminal-demo.png`](docs/screenshots/01-terminal-demo.png): live SOL/USDC pools (Orca, Raydium CLMM, Meteora, Raydium) with TVL, 24h volume and 50/50 IL estimate
+2. [`02-live-fail-closed.png`](docs/screenshots/02-live-fail-closed.png): live data, but the upstream gives no fee tier, so fee/net estimates stay **Unavailable** until a verified tier is entered
+3. [`03-rwa-basis.png`](docs/screenshots/03-rwa-basis.png): Orca pool with its fee tier entered as 4 bps (Orca whirlpool `feeRate` 400 = 0.04%) plus the SPYx / SPY card (live basis unavailable) and its citations
+4. [`04-risk-memo.png`](docs/screenshots/04-risk-memo.png): the exported Markdown memo with CoinGecko endpoints, timestamps and attribution
 
-*(Files not committed yet — Royale: drop PNGs into `docs/screenshots/` or attach to the demo video description.)*
+![Live pools](docs/screenshots/01-terminal-demo.png)
+![Fee tier missing](docs/screenshots/02-live-fail-closed.png)
+![Scenario + SPYx](docs/screenshots/03-rwa-basis.png)
+![Risk memo](docs/screenshots/04-risk-memo.png)
 
 ---
 
@@ -100,7 +105,7 @@ See [`docs/demo-script.md`](docs/demo-script.md). Summary:
 ## Deploy / run URL
 
 - **Local (authoritative for this PR):** `npm run dev` → http://127.0.0.1:3811  
-- **Hosted deploy:** not required for the fail-closed judge path. If a Cursor/Grok Build or Vercel URL is published later, paste it here. Demo mode needs **no** secrets; live mode needs server-only `COINGECKO_API_KEY`.
+- **Hosted (production):** https://risk-ledger-nine.vercel.app (Vercel, `api/index.mjs` adapter + `vercel.json`). Demo mode needs **no** secrets; live mode uses the server-only `COINGECKO_API_KEY` set as a sensitive Vercel env var.
 
 ---
 

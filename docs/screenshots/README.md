@@ -1,12 +1,5 @@
-# Screenshot placeholders
+# Screenshots
 
-Drop PNGs here for the Earn form / README (Royale):
+Captured at 1440x900 from the live Vercel deploy with live CoinGecko data. See the root README Screenshots section for what each PNG shows.
 
-| File | Shot |
-|------|------|
-| `01-terminal-demo.png` | Synthetic demo pool table + IL/fee scenario |
-| `02-live-fail-closed.png` | Live CoinGecko without key (honest error) |
-| `03-rwa-basis.png` | SPYx / SPY card with synthetic-price disclaimer |
-| `04-risk-memo.png` | Exported Markdown memo + attribution |
-
-Do not capture screens showing a real API key.
+Never capture screens that show an API key.
