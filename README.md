@@ -1,17 +1,17 @@
-# Risk Ledger — Solana LP & RWA risk terminal
+# Range Almanac — Solana Liquidity Research Desk
 
 **Track:** Trading & Financial Markets (Long Tail)  
 Independent entry: compare live Solana LP pools with **range-aware concentrated-liquidity (CLMM) math**, live venue fee tiers, and fee share based on active liquidity. Track a **live SPYx (tokenized S&P 500) mark** from CoinGecko, read a real wallet's SOL/USDC balances, and export a risk memo with a **non-custodial rebalance plan**. No transaction is built, signed, or sent.
 
-**Live demo:** https://risk-ledger-nine.vercel.app (choose **Live CoinGecko** → Load pools; the key is held server-side in Vercel env vars).
+**Published demo (prior RiskLedger version):** https://risk-ledger-nine.vercel.app. The Range Almanac redesign is a source preview; this link and the existing submission are unchanged. For the new preview, use the local setup below.
 
 > **Honesty:** Synthetic demo is labeled and is **not** CoinGecko data. Live CoinGecko mode is **fail-closed** without a server key and never invents TVL, IL, volume, fee tiers, or prices. In live mode, SPYx prices, volume, and liquidity come from CoinGecko. No independent NYSE Arca SPY feed is connected, so basis is computed only from a SPY reference price that the analyst enters. The +1.00% basis card appears only in the synthetic demo.
 
-### What a judge can verify live (30-day window, SOL/USDC)
+### What to verify if a server-side live key is configured (SOL / USDC, 30 days)
 
 | Check | Where |
 |---|---|
-| Live pools from 4 venues (Orca Whirlpool, Raydium CLMM, Meteora DLMM, Raydium AMM) with TVL, 24h volume, and 30 daily candles | Table **01** |
+| Live pools from up to four returned venues (for example Orca Whirlpool, Raydium CLMM, Meteora DLMM, or Raydium AMM) with TVL, 24h volume, and 30 daily candles | Table **01** |
 | Fee tiers **auto-filled from venue APIs** (Orca `feeRate 400` → 4 bps, Raydium CLMM `0.0004` → 4 bps, Meteora DLMM `base_fee_pct 0.04` → 4 bps, Raydium AMM `0.0025` → 25 bps), still editable | Table **01**, card **02** |
 | **Position Range Selector**: Full range (xy=k), Wide (±25%), Tight (±10%), with CLMM IL, out-of-range exposure, days in range, and capital-efficiency multiplier | Card **02** |
 | Fees credited only on in-range days, with **fee share = your liquidity ÷ (active-tick liquidity + yours)** (Orca API / Raydium PoolState over Solana RPC), net of the protocol cut | Card **02**, "Method" |
@@ -38,7 +38,7 @@ npm run dev                   # http://127.0.0.1:3811
 Optional: set `PORT` in `.env` if `3811` is taken. For live pools later, set server-only `COINGECKO_API_KEY` (never `NEXT_PUBLIC_` / `VITE_`).
 
 **Judge path (hosted):** open https://risk-ledger-nine.vercel.app → **Live CoinGecko** → Load pools → pick a pool → switch **Position range** → paste any Solana address under the wallet panel → **Read balances** → review the rebalance plan → enter a SPY reference in the SPYx card → **Export risk memo**.  
-**Judge path (local, no key):** keep **Synthetic demo** → Load pools → same flow. **Live CoinGecko** without a key shows the honest key-missing error (no fixture swap).
+**Local preview (no key):** the research desk starts empty. Choose **Open synthetic example** for explicit fixtures, or select **Live CoinGecko** → **Load pools** to verify that missing live access fails closed without substituted figures.
 
 ---
 
@@ -91,21 +91,15 @@ Estimates are not financial advice.
 
 ---
 
-## Screenshots
+## Redesign screenshots
 
-Captured at 1440×900 from the live deploy (https://risk-ledger-nine.vercel.app), Source = **Live CoinGecko**, SOL / USDC, 30 days.
+The following captures show the Range Almanac local preview, not live-market verification.
 
-1. [`01-terminal-demo.png`](docs/screenshots/01-terminal-demo.png): live SOL/USDC pools (Orca, Raydium CLMM, Meteora DLMM, Raydium AMM) with model, **auto-filled venue fee tier**, TVL, 24h volume, full-range IL, and IL for the selected range
-2. [`02-live-fail-closed.png`](docs/screenshots/02-live-fail-closed.png): Orca position scenario, Wide (±25%) range, with fees credited only on in-range days by active-tick liquidity share, range-aware IL, days in range, capital efficiency, the shaded range band, and a visible assumption note
-3. [`03-rwa-basis.png`](docs/screenshots/03-rwa-basis.png): live **SPYx** CoinGecko onchain and aggregate price, 24h volume, pool liquidity, top pools, and the SPY reference basis calculator (no SPY price assumed), with endpoint citations
-4. [`04-risk-memo.png`](docs/screenshots/04-risk-memo.png): exported Markdown memo with range, fee source, share model, rebalance plan, SPYx data, endpoints, and timestamps
-5. [`05-wallet-plan.png`](docs/screenshots/05-wallet-plan.png): real wallet SOL/USDC balances over Solana RPC and the non-custodial rebalance / range adjustment plan
+- [Desktop research desk](docs/screenshots/range-almanac-desktop.webp) — the original illustration and actual research instrument, with no figures on entry.
+- [Mobile research desk](docs/screenshots/range-almanac-mobile.webp) — the initial workspace and its explicit source controls.
+- [Synthetic dashboard](docs/screenshots/range-almanac-synthetic.webp) — labeled local examples, not CoinGecko data.
 
-![Live pools with venue fee tiers](docs/screenshots/01-terminal-demo.png)
-![Range-aware CLMM scenario](docs/screenshots/02-live-fail-closed.png)
-![Live SPYx panel and basis calculator](docs/screenshots/03-rwa-basis.png)
-![Risk memo](docs/screenshots/04-risk-memo.png)
-![Wallet balances and rebalance plan](docs/screenshots/05-wallet-plan.png)
+Earlier published-release screenshots remain in [the archive](docs/screenshots/README.md). Illustration never represents market data. See [the design system](docs/brand-system.md) for typography, palette, components and truth states.
 
 ---
 
@@ -128,7 +122,7 @@ See [`docs/demo-script.md`](docs/demo-script.md). Live path summary:
 
 ## Deploy / run URL
 
-- **Hosted (production):** https://risk-ledger-nine.vercel.app (Vercel, `api/index.mjs` adapter + `vercel.json`). Live mode uses the server-only `COINGECKO_API_KEY` set as a sensitive Vercel env var. Optional `SOLANA_RPC_URL` (https) overrides the public RPC for balance and PoolState reads.  
+- **Existing hosted release (not this preview):** https://risk-ledger-nine.vercel.app (Vercel, `api/index.mjs` adapter + `vercel.json`). When live access is configured, keep `COINGECKO_API_KEY` as a sensitive server-only env var. Optional `SOLANA_RPC_URL` (https) overrides the public RPC for balance and PoolState reads.
 - **Local:** `npm run dev` → http://127.0.0.1:3811
 
 ---

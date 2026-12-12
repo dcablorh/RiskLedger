@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 204 39" role="img" aria-labelledby="title">
+  <title id="title">Range Almanac</title>
+  <g fill="none" stroke="#010110" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round" transform="translate(-3 0) scale(.82)">
+    <path d="M17 8H8v32h9m14-32h9v32h-9M7.5 29.5c7.5 0 10-9.5 17.5-9.5 4.9 0 8.8 4 15.5 4"/>
+  </g>
+  <text x="39" y="27" fill="#010110" font-family="Georgia, Cambria, Times New Roman, serif" font-size="24" letter-spacing="-1.15">Range Almanac</text>
+</svg>

@@ -18,7 +18,10 @@ const registry=new Map();
 const staticFiles = {
   '/':['index.html','text/html; charset=utf-8'], '/styles.css':['styles.css','text/css; charset=utf-8'],
   '/ui.mjs':['ui.mjs','text/javascript; charset=utf-8'], '/math.mjs':['math.mjs','text/javascript; charset=utf-8'],
-  '/spy-basis.mjs':['spy-basis.mjs','text/javascript; charset=utf-8'], '/clmm.mjs':['clmm.mjs','text/javascript; charset=utf-8']
+  '/spy-basis.mjs':['spy-basis.mjs','text/javascript; charset=utf-8'], '/clmm.mjs':['clmm.mjs','text/javascript; charset=utf-8'],
+  '/brand/mark.svg':['brand/mark.svg','image/svg+xml'], '/brand/wordmark.svg':['brand/wordmark.svg','image/svg+xml'],
+  '/brand/favicon.svg':['brand/favicon.svg','image/svg+xml'],
+  '/brand/wash.webp':['brand/wash.webp','image/webp'], '/brand/wash-mobile.webp':['brand/wash-mobile.webp','image/webp']
 };
 const fixtureAt='2026-12-09T00:00:00.000Z';
 function fixture(days) {
@@ -323,5 +326,5 @@ export function makeServer({env=process.env,fetcher=fetch,venueFetcher=fetcher}=
 }
 if(import.meta.url.endsWith('/server.mjs') && process.argv[1] && new URL('file://'+process.argv[1]).href===import.meta.url){
   const port=Number(process.env.PORT??'3811');
-  makeServer().listen(port,'127.0.0.1',()=>console.log('Risk Ledger ready at http://127.0.0.1:'+port));
+  makeServer().listen(port,'127.0.0.1',()=>console.log('Range Almanac ready at http://127.0.0.1:'+port));
 }

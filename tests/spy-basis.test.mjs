@@ -108,27 +108,31 @@ test('served demo drives the UI and downloads a memo with the same synthetic bas
  const el=id=>elements.get(id);
  el('mode').value='demo';el('days').value='30';el('position').value='1000';
  globalThis.document={getElementById:el,createElement:()=>new Element(),createElementNS:()=>new Element()};
- let finished;
- const done=new Promise(resolve=>{finished=resolve;});
+ let callsToSnapshot=0;
  globalThis.fetch=async(path,options)=>{
    if(path.startsWith('/api/wallet/balances?')){
      assert.match(path,/address=9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM/u);
      return {ok:true,async json(){return {address:'9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',sol:2.05,usdc:50,slot:5,source:{host:'rpc.test',at:'2026-12-12T00:00:00.000Z'}};}};
    }
    assert.match(path,/^\/api\/coingecko\/terminal\?/u);
+   callsToSnapshot++;
    const response=await realFetch(origin+(injectFixture?path.replace('mode=live','mode=demo'):path),options);
-   return {ok:response.ok,async json(){const data=await response.json();setImmediate(finished);return modeOverride?{...data,mode:modeOverride}:data;}};
+   return {ok:response.ok,async json(){const data=await response.json();return modeOverride?{...data,mode:modeOverride}:data;}};
  };
  try{
   await import('../public/ui.mjs');
-  await done;
+  assert.equal(callsToSnapshot,0);
+  assert.equal(el('terminal').hidden,true);
+  assert.equal(el('snapshot-idle').hidden,false);
+  await el('start-demo').listeners.click();
   assert.equal(el('premium').textContent,'+1.00% (+100 bps)');
   assert.match(el('basis-note').textContent,/Both figures are synthetic/u);
   assert.match(el('coverage').textContent,/missing candles are not proof/u);
   el('export').click();
-  assert.equal(downloads[0].download,'risk-ledger-memo.md');
+  assert.equal(downloads[0].download,'range-almanac-risk-memo.md');
   const {resolveObjectURL}=await import('node:buffer');
   const text=await resolveObjectURL(downloads[0].href).text();
+  assert.match(text,/^# Range Almanac scenario/u);
   assert.match(text,/SPYx: USD 707\.00 per scaled token/u);
   assert.match(text,/SPY: USD 700\.00 per share/u);
   assert.match(text,/Premium \/ discount: \+1\.00% \(\+100 bps\)/u);
@@ -143,6 +147,12 @@ test('served demo drives the UI and downloads a memo with the same synthetic bas
   const invalid=await resolveObjectURL(downloads[1].href).text();
   assert.match(invalid,/Initial size: Unavailable/u);
   assert.equal(invalid.includes('Initial size: $0.00'),false);
+  el('mode').value='live';
+  el('mode').listeners.change();
+  assert.equal(el('terminal').hidden,true);
+  assert.match(el('status').textContent,/Live CoinGecko selected · no snapshot loaded/u);
+  el('mode').value='demo';
+  el('mode').listeners.change();
   modeOverride='live';
   await el('filters').listeners.submit({preventDefault(){}});
   assert.equal(el('terminal').hidden,true);

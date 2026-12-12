@@ -60,7 +60,16 @@ test('the real browser entry point serves, demo is labeled, and failing live doe
  await once(server,'listening');t.after(()=>server.close());
  const origin='http://127.0.0.1:'+server.address().port;
  const page=await fetch(origin);assert.equal(page.status,200);
- assert.match(await page.text(),/Risk Ledger/);
+ const markup=await page.text();
+ assert.match(markup,/<title>Range Almanac · Liquidity Research Desk<\/title>/u);
+ assert.match(markup,/<option value="live" selected>/u);
+ assert.match(markup,/No snapshot loaded/u);
+ assert.match(markup,/id="start-demo"/u);
+ for(const name of ['mark.svg','wordmark.svg','favicon.svg','wash.webp','wash-mobile.webp']){
+  const asset=await fetch(origin+'/brand/'+name);
+  assert.equal(asset.status,200);
+  assert.equal(asset.headers.get('content-type'),name.endsWith('.svg')?'image/svg+xml':'image/webp');
+ }
  assert.equal((await fetch(origin+'/ui.mjs')).status,200);
  const demo=await fetch(origin+'/api/coingecko/terminal?mode=demo&days=30');
  const json=await demo.json();

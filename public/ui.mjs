@@ -18,6 +18,7 @@ function setPhase(phase,text){
  $('terminal').dataset.phase=phase;
  $('terminal').setAttribute('aria-busy',String(loading));
  $('terminal').hidden=phase!=='ready';
+ $('snapshot-idle').hidden=phase!=='idle';
  $('loading').hidden=!loading;
  $('load-error').hidden=phase!=='error';
  $('load-text').textContent=loading?'Loading…':'Load pools';
@@ -65,7 +66,7 @@ function currentRange(){
 function setFormText(pool){
  announceExport('');
  $('range').value=pref;
- $('analysis-title').textContent=pool.venue+' / Position scenario';
+ $('active-pool').textContent=pool.name+' · '+pool.venue;
  $('fee').value=pool.feeBps==null?'':String(pool.feeBps);
  const fs=$('fee-source');
  if(pool.feeSource) fs.textContent='Fee tier auto-filled from '+pool.feeSource.label+' ('+pool.feeBps+' bps'+(Number.isFinite(pool.lpShare)&&pool.lpShare<1?'; LPs keep '+(pool.lpShare*100).toFixed(1)+'% after protocol cut':'')+'). Edit to override.';
@@ -154,7 +155,7 @@ function drawChart(m){
  let part=[];
  const flush=()=>{if(part.length>1){const line=document.createElementNS(NS,'polyline');line.setAttribute('points',part.join(' '));svg.append(line);}part=[];};
  fc.forEach((v,i)=>{if(i&&tc[i]-tc[i-1]>86400)flush();part.push((5+390*(tc[i]-tc[0])/(tc.at(-1)-tc[0])).toFixed(1)+','+y(v));});flush();
- chart.append(node('b','SOL/USD daily closes · '+money(fc[0])+' → '+money(fc.at(-1))+(finite?' · shaded band = position range':'')),svg);
+ chart.append(node('b',(current.mode==='demo'?'Synthetic SOL/USD daily closes · ':'SOL/USD daily closes · ')+money(fc[0])+' → '+money(fc.at(-1))+(finite?' · shaded band = position range':'')),svg);
 }
 function planLines(){
  if(!balances||!selected)return null;
@@ -167,7 +168,7 @@ function planLines(){
   'Deploy '+money(plan.deployUSD)+(plan.capped?' (capped at wallet value)':'')+' as '+num(plan.targetSol)+' SOL + '+num(plan.targetUsdc,2)+' USDC ('+(plan.solShare*100).toFixed(1)+'% / '+((1-plan.solShare)*100).toFixed(1)+'% by value).',
   plan.swap?'Swap first: ~'+num(plan.swap.amountIn,plan.swap.from==='USDC'?2:4)+' '+plan.swap.from+' → ~'+num(plan.swap.amountOut,plan.swap.to==='USDC'?2:4)+' '+plan.swap.to+' (before swap fees and slippage).':'No swap needed: the wallet already holds enough of each token.',
   'Keep '+num(plan.reserveSol)+' SOL for network fees.',
-  'Non-custodial plan only: Risk Ledger builds no transaction and requests no signature.',
+  'Non-custodial plan only: Range Almanac builds no transaction and requests no signature.',
  ];
  return {plan,lines};
 }
@@ -257,7 +258,14 @@ async function readBalances(address){
 $('filters').addEventListener('submit',load);
 $('retry').addEventListener('click',()=>{$('load').focus?.();return load();});
 $('empty-retry').addEventListener('click',()=>{$('load').focus?.();return load();});
-$('use-demo').addEventListener('click',()=>{$('mode').value='demo';$('load').focus?.();return load();});
+const openExample=()=>{$('mode').value='demo';$('load').focus?.();return load();};
+$('use-demo').addEventListener('click',openExample);
+$('start-demo').addEventListener('click',openExample);
+function clearSnapshot(){
+ ++sequence;controller?.abort();current=null;selected=null;
+ setPhase('idle',$('mode').value==='demo'?'Synthetic examples selected · not live data':'Live CoinGecko selected · no snapshot loaded');
+}
+for(const id of ['mode','days'])$(id).addEventListener('change',clearSnapshot);
 $('historical').addEventListener('change',renderPools);
 $('position').addEventListener('input',()=>{announceExport('');calculate();});
 $('fee').addEventListener('input',()=>{announceExport('');calculate();});
@@ -297,7 +305,7 @@ $('export').addEventListener('click',()=>{
   'SPYx 24h volume '+money(rwa.token.volume24)+' · pool liquidity '+money(rwa.token.reserveUSD),
   basis?'Basis vs entered SPY reference '+money(basis.ref)+(basis.at?' ('+basis.at+')':'')+(basis.mult!==1?' with multiplier '+basis.mult:'')+': '+(basis.bps>=0?'+':'')+basis.bps.toFixed(0)+' bps':'Basis: no SPY reference entered; not computed.',
  ]:basisMemo(rwa);
- const memo=['# Risk Ledger scenario','Source mode: '+(current.mode==='demo'?'synthetic demonstration, not real data':'CoinGecko snapshot'),'Pair: '+current.pair,'Pool: '+selected.id+' / '+selected.venue+' ('+modelLabel(selected.model)+')','Window: '+current.days+' days',
+ const memo=['# Range Almanac scenario','Source mode: '+(current.mode==='demo'?'synthetic demonstration, not real data':'CoinGecko snapshot'),'Pair: '+current.pair,'Pool: '+selected.id+' / '+selected.venue+' ('+modelLabel(selected.model)+')','Window: '+current.days+' days',
   'Position range: '+range.label+(m.bounds&&m.bounds.pb!==Infinity?' · '+money(m.bounds.pa)+' → '+money(m.bounds.pb):''),
   'Capital efficiency vs full range: '+(Number.isFinite(m.efficiency)?m.efficiency.toFixed(2)+'×':'Unavailable'),
   'Days in range (daily closes): '+(Number.isFinite(m.daysInRange)?m.daysInRange+' / '+m.daysTotal:'Unavailable'),
@@ -315,9 +323,9 @@ $('export').addEventListener('click',()=>{
  let url;
  try{
   url=URL.createObjectURL(new Blob([memo],{type:'text/markdown'}));
-  const a=node('a','');a.href=url;a.download='risk-ledger-memo.md';a.click();
+  const a=node('a','');a.href=url;a.download='range-almanac-risk-memo.md';a.click();
   announceExport('Memo prepared. Check your browser downloads.');
  }catch{announceExport('Could not prepare the memo. Try exporting again.',true);}
  finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);}
 });
-load();
+clearSnapshot();

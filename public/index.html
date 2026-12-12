@@ -1,44 +1,82 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Solana liquidity and basis risk, with the assumptions on the page."><title>Risk Ledger · Solana LP terminal</title><link rel="stylesheet" href="/styles.css"><script type="module" src="/ui.mjs"></script></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Range Almanac is a read-only research desk for Solana pool fees, position ranges and tokenized-equity basis.">
+  <meta name="theme-color" content="#ffffff">
+  <title>Range Almanac · Liquidity Research Desk</title>
+  <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/ui.mjs"></script>
+</head>
 <body>
 <a class="skip" href="#filters">Skip to pool filters</a>
 <header class="top">
-  <a href="/" class="brand" aria-label="Risk Ledger home"><span class="sigil" aria-hidden="true"><i></i><i></i><i></i></span><span>Risk<strong>Ledger</strong></span></a>
-  <span class="top-context"><span>Solana research</span><span class="pill">Read only</span></span>
+  <a href="/" class="brand" aria-label="Range Almanac home">
+    <img src="/brand/wordmark.svg" alt="Range Almanac" width="188" height="36">
+  </a>
+  <nav class="top-context" aria-label="Page navigation">
+    <a href="#workspace">Research desk</a>
+    <a href="#scope">Scope</a>
+    <span class="pill">Read only</span>
+  </nav>
 </header>
 <main>
   <section class="intro" aria-labelledby="terminal-title">
-    <div class="intro-content"><p class="eyebrow"><span>FIELD NOTE 01</span><span>LIQUIDITY RESEARCH</span></p>
-    <h1 id="terminal-title">Read the risk<br>behind the <em>yield.</em></h1>
-    <p class="lede">Separate estimated fees from impermanent loss. Compare pools, check the inputs, and take the evidence with you.</p></div>
-    <aside class="intro-art" aria-label="Analysis steps">
-      <div class="art-grid" aria-hidden="true">
-        <svg viewBox="0 0 360 160" preserveAspectRatio="xMidYMid meet"><path d="M0 135L48 135 78 111 115 120 157 69 199 86 244 46 287 58 344 17"/><path d="M0 143L48 142 86 132 112 134 156 110 198 123 236 110 277 113 344 79"/><circle cx="244" cy="46" r="5"/><circle cx="344" cy="17" r="5"/></svg>
+    <div class="intro-content">
+      <p class="eyebrow">SOLANA LIQUIDITY RESEARCH</p>
+      <h1 id="terminal-title">Read the risk<br>behind the yield.</h1>
+      <p class="lede">Compare pool fees with impermanent loss, see what changes at the edge of a position, and export the inputs behind your analysis.</p>
+      <div class="hero-actions">
+        <a class="primary primary-link" href="#filters">Open research desk <svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10m-4-4 4 4-4 4"/></svg></a>
+        <a href="#scope" class="quiet-link">What this measures</a>
       </div>
-      <div class="art-caption"><span class="eyebrow">01 / 03</span><span>Compare → size → export</span></div>
-    </aside>
+    </div>
+    <figure class="intro-art">
+      <picture>
+        <source srcset="/brand/wash-mobile.webp" media="(max-width: 640px)">
+        <img src="/brand/wash.webp" alt="" width="1240" height="875" fetchpriority="high">
+      </picture>
+      <div class="art-stamp" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><path d="M17 9H9v30h8m14-30h8v30h-8M8 29c8 0 10-10 17-10 5 0 7 4 14 4"/></svg>
+      </div>
+      <figcaption class="art-caption"><span>PLATE 01</span><span>Range study · Abstract illustration</span></figcaption>
+    </figure>
   </section>
-  <section class="workspace" aria-label="Research workspace">
-    <noscript><p class="state-panel">Enable JavaScript to use the interactive Risk Ledger workbench.</p></noscript>
+  <section class="provenance-band" id="scope" aria-labelledby="scope-title">
+    <span class="band-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M8 5H4v14h4m8-14h4v14h-4M4 13h16"/></svg>
+    </span>
+    <div><h2 id="scope-title">Read only, from source to memo.</h2><p>Live figures come from named sources. Synthetic examples are labeled separately. Range Almanac never builds or signs a transaction.</p></div>
+  </section>
+  <section class="workspace" id="workspace" aria-labelledby="workspace-title">
+    <div class="workspace-head"><div><p class="eyebrow">01—03 / THE INSTRUMENT</p><h2 id="workspace-title">Research desk</h2></div><p>Pool comparison · Position scenario · SPYx basis</p></div>
+    <noscript><p class="state-panel">Enable JavaScript to use the interactive Range Almanac workbench.</p></noscript>
     <form id="filters" class="toolbar" tabindex="-1">
       <div class="toolbar-heading"><span class="eyebrow">SNAPSHOT</span><strong>Set the window</strong></div>
       <label>Pair<select id="pair" aria-label="Pair"><option>SOL / USDC</option></select></label>
       <label>Window<select id="days" aria-label="Window"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
-      <label>Source<select id="mode" aria-label="Source"><option value="demo">Synthetic demo</option><option value="live">Live CoinGecko</option></select></label>
+      <label>Source<select id="mode" aria-label="Source"><option value="live" selected>Live CoinGecko</option><option value="demo">Synthetic demo</option></select></label>
       <button class="primary" id="load"><span id="load-text">Load pools</span><svg class="button-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M4 12l8-8M5 4h7v7"/></svg></button>
     </form>
-    <div class="snapshot-status"><span class="state-dot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">Preparing snapshot…</p></div>
+    <div class="snapshot-status"><span class="state-dot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">No snapshot loaded.</p></div>
+    <section class="state-panel idle-panel" id="snapshot-idle" aria-labelledby="idle-title">
+      <span class="state-symbol" aria-hidden="true">
+        <svg viewBox="0 0 22 22"><path d="M8 4H4v14h4m6-14h4v14h-4M4 12h14"/></svg>
+      </span>
+      <div><h3 id="idle-title">Start with a snapshot</h3><p>Load the selected source and window to see the pool table, position scenario and basis worksheet. No numbers appear before a snapshot is loaded.</p><button id="start-demo" type="button">Open synthetic example</button></div>
+    </section>
     <section class="state-panel loading-panel" id="loading" hidden aria-label="Loading snapshot"><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div><h2>Loading snapshot</h2><p>Waiting for the selected source. No estimates are shown until it responds.</p></div></section>
     <section class="state-panel error-panel" id="load-error" hidden aria-label="Snapshot error"><div class="state-symbol" aria-hidden="true">!</div><div><h2>Snapshot unavailable</h2><p>Nothing was substituted. Retry the selected source, or open synthetic examples instead.</p><div class="actions"><button id="retry" type="button" class="primary">Try again</button><button id="use-demo" type="button">Open synthetic demo</button></div></div></section>
     <div id="terminal" class="ledger-grid" hidden aria-label="Liquidity analysis">
       <section class="card pools-card" aria-labelledby="pools-title">
-        <div class="section-head"><div><p class="eyebrow">01 / PAIR COMPARISON</p><h2 id="pools-title">Same pair, different pools</h2></div><label class="check"><input id="historical" type="checkbox"> Include historical example</label></div>
+        <div class="section-head"><div><p class="eyebrow">01 / PAIR COMPARISON</p><h2 id="pools-title">Compare liquidity pools</h2></div><label class="check"><input id="historical" type="checkbox"> Include historical example</label></div>
         <p class="coverage" id="coverage"></p><div class="empty-panel" id="empty-state" hidden><strong>No matching pools</strong><p>This snapshot did not return a SOL / USDC pool. Retry the selected source or load a different window.</p><button id="empty-retry" type="button">Reload snapshot</button></div>
         <p class="scroll-hint">Scroll horizontally to see all pool metrics.</p><div class="scroller" id="pool-table" tabindex="0" aria-label="Pool comparison" role="region"><table><thead><tr><th scope="col">Pool</th><th scope="col">Model</th><th scope="col">Fee tier</th><th scope="col">TVL</th><th scope="col">24h volume</th><th scope="col">Full-range IL</th><th scope="col" id="range-col">IL · selected range</th></tr></thead><tbody id="pools"></tbody></table></div>
       </section>
       <section class="card analysis-card" id="analysis" hidden aria-labelledby="analysis-title">
-        <div class="section-head"><div><p class="eyebrow">02 / POSITION SCENARIO</p><h2 id="analysis-title">Position scenario</h2></div></div>
+        <div class="section-head"><div><p class="eyebrow">02 / POSITION SCENARIO</p><h2 id="analysis-title">Position scenario</h2><p id="active-pool" class="selection-caption" aria-live="polite"></p></div></div>
         <div class="inputs"><label>Initial position · USD<input id="position" aria-describedby="scenario-feedback" type="number" min="1" max="1000000000" step="any" value="1000"></label><label>Fee tier · bps<input id="fee" aria-describedby="scenario-feedback fee-source" type="number" min="0" max="1000" step="any" placeholder="Enter verified fee tier"></label><label>Position range<select id="range" aria-describedby="model-note"><option value="full">Full range (xy=k)</option><option value="wide" selected>Wide (±25%)</option><option value="tight">Tight (±10%)</option></select></label></div>
         <p id="fee-source" class="small-help"></p>
         <p id="scenario-feedback" role="status"></p>
@@ -50,7 +88,7 @@
         <div class="chart" id="chart"></div>
         <details><summary>Method and data sources</summary><p id="method"></p><ul id="sources"></ul></details>
         <div class="wallet-box" aria-labelledby="wallet-title">
-          <div class="section-head"><div><p class="eyebrow">WALLET / REBALANCE PLAN</p><h3 id="wallet-title">Size from a real wallet</h3></div><button type="button" id="wallet">Connect Phantom / Solflare</button></div>
+          <div class="section-head"><div><p class="eyebrow">WALLET / REBALANCE PLAN</p><h3 id="wallet-title">Size from wallet balances</h3></div><button type="button" id="wallet">Connect Phantom / Solflare</button></div>
           <form id="wallet-form" class="wallet-form"><label>Or paste any Solana wallet address<input id="wallet-address" autocomplete="off" spellcheck="false" placeholder="Public address, e.g. 9WzD…AWWM"></label><button type="submit" id="wallet-read">Read balances</button></form>
           <p id="wallet-state" class="small-help" role="status">Reads SOL and USDC balances over Solana RPC and auto-fills the position size. Nothing is signed or sent.</p>
           <div class="metrics" id="balances" hidden><div><span>SOL</span><strong id="bal-sol">—</strong></div><div><span>USDC</span><strong id="bal-usdc">—</strong></div><div><span>Deployable value</span><strong id="bal-value">—</strong></div></div>
@@ -60,7 +98,8 @@
         <p id="export-status" class="export-status" role="status"></p>
       </section>
       <section class="card basis-card" id="basis" aria-labelledby="basis-title">
-        <p class="eyebrow">03 / TOKENIZED ASSETS</p><h2 id="basis-title">SPYx / NYSE Arca SPY</h2>
+        <p class="eyebrow">03 / TOKENIZED EQUITY</p><h2 id="basis-title">SPYx basis</h2>
+        <p class="basis-identity">SPYx / NYSE Arca SPY</p>
         <p id="basis-note"></p>
         <div id="rwa-live" hidden>
           <div class="basis-pair"><div><span>SPYx · CoinGecko onchain</span><strong id="rwa-price">—</strong><small id="rwa-price-when"></small></div><div><span>SPYx · CoinGecko aggregate</span><strong id="rwa-agg">—</strong><small id="rwa-agg-when"></small></div></div>
@@ -83,6 +122,9 @@
     </div>
   </section>
 </main>
-<footer><div><strong>Risk Ledger</strong><span>Estimates are not financial advice.</span></div><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a></footer>
+<footer>
+  <div><img src="/brand/wordmark.svg" alt="Range Almanac" width="164" height="32"><span>Research estimates, not financial advice.</span></div>
+  <a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a>
+</footer>
 </body>
 </html>

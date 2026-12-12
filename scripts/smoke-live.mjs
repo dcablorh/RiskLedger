@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live pool / IL smoke for Risk Ledger.
+ * Live pool / IL smoke for Range Almanac (RiskLedger repository).
  *
  * Without COINGECKO_API_KEY: proves fail-closed (HTTP 503, no fixture swap).
  * With key: fetches SOL/USDC onchain pools + day OHLCV and records citations.
