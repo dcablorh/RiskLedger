@@ -1,8 +1,7 @@
 # Range Almanac design system
 
 The working product name is **Range Almanac**; no trademark clearance is claimed.
-The public repository slug, published URL and existing hackathon submission are
-unchanged. The mark intersects two position-range brackets with a page baseline.
+The public repository slug and published demo URL are unchanged. The mark intersects two position-range brackets with a page baseline.
 The wash artwork is an original decorative illustration, never a chart.
 
 | Token | Role |
