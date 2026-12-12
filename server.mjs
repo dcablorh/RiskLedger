@@ -2,7 +2,7 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {number, positive, nonnegative} from './public/math.mjs';
-import {compareSpyBasis, syntheticSpyPair, liveSpyUnavailable} from './public/spy-basis.mjs';
+import {compareSpyBasis, syntheticSpyPair, liveSpyUnavailable, SPY} from './public/spy-basis.mjs';
 
 export const SOL='So11111111111111111111111111111111111111112';
 export const USDC='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -18,7 +18,7 @@ const registry=new Map();
 const staticFiles = {
   '/':['index.html','text/html; charset=utf-8'], '/styles.css':['styles.css','text/css; charset=utf-8'],
   '/ui.mjs':['ui.mjs','text/javascript; charset=utf-8'], '/math.mjs':['math.mjs','text/javascript; charset=utf-8'],
-  '/spy-basis.mjs':['spy-basis.mjs','text/javascript; charset=utf-8']
+  '/spy-basis.mjs':['spy-basis.mjs','text/javascript; charset=utf-8'], '/clmm.mjs':['clmm.mjs','text/javascript; charset=utf-8']
 };
 const fixtureAt='2026-12-09T00:00:00.000Z';
 function fixture(days) {
@@ -29,6 +29,8 @@ function fixture(days) {
   ['Example C','Historical scenario',null,null,null],
  ].map(([name,venue,tvl,volume24,feeBps],j) => ({
    id:['fixture-a','fixture-b','fixture-c'][j],name,venue,tvl,volume24,feeBps,historical:j===2,
+   model:j===1?'concentrated':'constant-product',lpShare:1,activeLiquidity:null,spot:null,
+   feeSource:feeBps==null?null:{label:'Synthetic fee tier',detail:feeBps+' bps (example only)',at:fixtureAt},
    candles:Array.from({length:days+1},(_,i)=>{
      // Same synthetic day has the same values across 7/30/90 day requests.
      const sampleDay=90-days+i;
@@ -102,7 +104,130 @@ function apiKeyHeader(base, key) {
     ? {'x-cg-pro-api-key':key}
     : {'x-cg-demo-api-key':key};
 }
-export async function live(days, env=process.env, fetcher=fetch, now=Date.now()) {
+// Public venue APIs used only to read the published fee tier and active liquidity. Fixed hosts, no caller input.
+export const VENUE_API={
+  orca:'https://api.orca.so/v2/solana/pools/',
+  raydium:'https://api-v3.raydium.io/pools/info/ids?ids=',
+  meteora:'https://dlmm.datapi.meteora.ag/pools/',
+};
+const DEFAULT_RPCS=['https://api.mainnet-beta.solana.com','https://solana-rpc.publicnode.com'];
+export function rpcEndpoints(env=process.env){
+  const custom=typeof env.SOLANA_RPC_URL==='string'?env.SOLANA_RPC_URL.trim():'';
+  return custom.startsWith('https://')?[custom,...DEFAULT_RPCS]:DEFAULT_RPCS;
+}
+async function getJSON(url,fetcher,init={}){
+  const r=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(7000),...init,headers:{accept:'application/json',...(init.headers||{})}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.json();
+}
+export async function rpc(body,env,fetcher){
+  let last;
+  for(const url of rpcEndpoints(env)){
+    try{
+      const j=await getJSON(url,fetcher,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+      const items=Array.isArray(j)?j:[j];
+      if(items.some(x=>x?.error))throw new Error('RPC error');
+      return {json:j,host:new URL(url).host};
+    }catch(e){last=e;}
+  }
+  throw last??new Error('RPC unavailable');
+}
+const u128=(bytes,o)=>{let v=0n;for(let i=15;i>=0;i--)v=(v<<8n)+BigInt(bytes[o+i]);return v;};
+const SOL_USDC_LIQ_SCALE=10**7.5; // L_raw / 10^((9 + 6) / 2) gives liquidity in SOL/USDC human units
+/** Read the live fee tier, LP fee share and active liquidity for one pool from its venue. Never guessed. */
+export async function venueFee(dex,id,{env=process.env,fetcher=fetch,now=Date.now()}={}){
+  const at=new Date(now).toISOString();
+  try{
+    if(dex==='orca'||dex==='orca-whirlpool'){
+      const url=VENUE_API.orca+id, d=(await getJSON(url,fetcher))?.data;
+      const rate=nonnegative(d?.feeRate);
+      if(rate===null)throw new Error('no feeRate');
+      const mints=[d.tokenMintA,d.tokenMintB].sort().join();
+      const L=mints===[SOL,USDC].sort().join()&&typeof d.liquidity==='string'&&/^\d+$/u.test(d.liquidity)?Number(BigInt(d.liquidity))/SOL_USDC_LIQ_SCALE:null;
+      const protocol=nonnegative(d.protocolFeeRate);
+      return {feeBps:rate/100,lpShare:protocol===null?1:1-protocol/10000,model:'concentrated',activeLiquidity:L,
+        feeSource:{label:'Orca Whirlpool API',url,at,detail:'feeRate '+rate+' (hundredths of a bp) = '+(rate/100)+' bps; protocolFeeRate '+protocol+' (1/10,000 of fees); active-tick liquidity '+d.liquidity}};
+    }
+    if(dex==='raydium-clmm'||dex==='raydium'||dex==='raydium-cpmm'){
+      const url=VENUE_API.raydium+id, d=(await getJSON(url,fetcher))?.data?.[0];
+      const rate=nonnegative(d?.feeRate);
+      if(rate===null)throw new Error('no feeRate');
+      const feeBps=Math.round(rate*1e6)/100;
+      if(d.type==='Concentrated'){
+        const c=d.config??{}, cut=(nonnegative(c.protocolFeeRate)??0)+(nonnegative(c.fundFeeRate)??0);
+        let L=null,detail='';
+        try{
+          const {json}=await rpc({jsonrpc:'2.0',id:1,method:'getAccountInfo',params:[id,{encoding:'base64',dataSlice:{offset:233,length:40}}]},env,fetcher);
+          const b=Uint8Array.from(atob(json.result.value.data[0]),ch=>ch.charCodeAt(0));
+          if(b[0]+b[1]===15){L=Number(u128(b,4))/SOL_USDC_LIQ_SCALE;detail='; active-tick liquidity '+u128(b,4)+' (Solana RPC PoolState)';}
+        }catch{}
+        return {feeBps,lpShare:1-cut/1e6,model:'concentrated',activeLiquidity:L,
+          feeSource:{label:'Raydium API v3',url,at,detail:'CLMM feeRate '+rate+' = '+feeBps+' bps; protocol '+(c.protocolFeeRate??'?')+' + fund '+(c.fundFeeRate??'?')+' per 1,000,000 of fees'+detail}};
+      }
+      return {feeBps,lpShare:1,model:'constant-product',activeLiquidity:null,
+        feeSource:{label:'Raydium API v3',url,at,detail:d.type+' AMM feeRate '+rate+' = '+feeBps+' bps (gross trade fee; LP/protocol split not published by this endpoint)'}};
+    }
+    if(dex==='meteora'||dex==='meteora-dlmm'){
+      const url=VENUE_API.meteora+id, d=await getJSON(url,fetcher);
+      const pct=nonnegative(d?.pool_config?.base_fee_pct), protocol=nonnegative(d?.pool_config?.protocol_fee_pct);
+      if(pct===null)throw new Error('no base fee');
+      return {feeBps:pct*100,lpShare:protocol===null?1:1-protocol/100,model:'dlmm',activeLiquidity:null,
+        feeSource:{label:'Meteora DLMM API',url,at,detail:'base_fee_pct '+pct+'% = '+(pct*100)+' bps (bin step '+(d.pool_config.bin_step??'?')+'); protocol_fee_pct '+protocol+'%; dynamic/volatility fee excluded (current '+(d.dynamic_fee_pct??'?')+'%)'}};
+    }
+  }catch{
+    return {feeBps:null,feeNote:'The venue fee tier could not be read just now. Enter a verified fee tier to estimate fees.'};
+  }
+  return {feeBps:null,feeNote:'No public fee-tier source is wired for this venue. Enter a verified fee tier to estimate fees.'};
+}
+
+/** Live SPYx (xStocks S&P 500 tracker) data from CoinGecko. Reference SPY share price is never invented. */
+export async function rwaLive(cg){
+  const tokenPath=PREFIX+'/tokens/'+SPY.mint;
+  const poolsPath=PREFIX+'/tokens/'+SPY.mint+'/pools?page=1&include=dex';
+  const simplePath='/simple/token_price/solana?contract_addresses='+SPY.mint+'&vs_currencies=usd&include_24hr_vol=true&include_market_cap=true&include_last_updated_at=true';
+  const [tok,pools,simple]=await Promise.allSettled([cg(tokenPath),cg(poolsPath),cg(simplePath)]);
+  if(tok.status!=='fulfilled')return liveSpyUnavailable();
+  const a=tok.value.json?.data?.attributes;
+  if(a?.address!==SPY.mint)return liveSpyUnavailable();
+  const agg=simple.status==='fulfilled'?simple.value.json?.[SPY.mint]:null;
+  const top=pools.status==='fulfilled'&&Array.isArray(pools.value.json?.data)?pools.value.json.data.filter(p=>poolAddress(p)).slice(0,3).map(p=>({
+    address:poolAddress(p),name:String(p.attributes.name??''),dex:relationship(p,'dex'),
+    reserveUSD:nonnegative(p.attributes.reserve_in_usd),volume24:nonnegative(p.attributes.volume_usd?.h24),
+    priceUSD:token(p,'base_token')===SPY.mint?positive(p.attributes.base_token_price_usd):positive(p.attributes.quote_token_price_usd),
+  })):[];
+  return {
+    state:'live-mark',bps:null,
+    token:{symbol:String(a.symbol??'SPYx'),name:String(a.name??''),mint:SPY.mint,coingeckoId:String(a.coingecko_coin_id??''),
+      priceUSD:positive(a.price_usd),volume24:nonnegative(a.volume_usd?.h24),reserveUSD:nonnegative(a.total_reserve_in_usd),marketCapUSD:nonnegative(a.market_cap_usd),
+      observedAt:tok.value.source.at},
+    aggregate:agg?{priceUSD:positive(agg.usd),volume24:nonnegative(agg.usd_24h_vol),marketCapUSD:nonnegative(agg.usd_market_cap),
+      lastUpdatedAt:Number.isSafeInteger(agg.last_updated_at)?new Date(agg.last_updated_at*1000).toISOString():null}:null,
+    pools:top,
+    reason:'Live SPYx mark from CoinGecko. No independent NYSE Arca SPY feed is connected, so basis is computed only from a reference price you enter.',
+    sources:[tok.value.source,...(pools.status==='fulfilled'?[pools.value.source]:[]),...(simple.status==='fulfilled'?[simple.value.source]:[]),...liveSpyUnavailable().sources],
+  };
+}
+
+export async function walletBalances(addr,{env=process.env,fetcher=fetch,now=Date.now()}={}){
+  if(typeof addr!=='string'||!address.test(addr))throw new UpstreamError(400,'Enter a valid Solana wallet address.');
+  let out;
+  try{
+    out=await rpc([
+      {jsonrpc:'2.0',id:1,method:'getBalance',params:[addr,{commitment:'confirmed'}]},
+      {jsonrpc:'2.0',id:2,method:'getTokenAccountsByOwner',params:[addr,{mint:USDC},{encoding:'jsonParsed',commitment:'confirmed'}]},
+    ],env,fetcher);
+  }catch{throw new UpstreamError(502,'Solana RPC could not be reached. No balances were assumed.');}
+  const list=Array.isArray(out.json)?out.json:[];
+  const bal=list.find(x=>x.id===1)?.result, toks=list.find(x=>x.id===2)?.result;
+  const lamports=nonnegative(bal?.value);
+  if(lamports===null||!Array.isArray(toks?.value))throw new UpstreamError(502,'Solana RPC returned an unexpected balance response.');
+  let usdc=0;
+  for(const t of toks.value){const amt=t?.account?.data?.parsed?.info?.tokenAmount;const v=nonnegative(amt?.uiAmountString);if(v!==null)usdc+=v;}
+  return {address:addr,sol:lamports/1e9,usdc,usdcAccounts:toks.value.length,slot:bal?.context?.slot??null,
+    source:{label:'Solana RPC getBalance + getTokenAccountsByOwner (USDC mint)',host:out.host,at:new Date(now).toISOString()}};
+}
+
+export async function live(days, env=process.env, fetcher=fetch, now=Date.now(), venueFetcher=fetcher) {
  const key=env.COINGECKO_API_KEY?.trim();
  if (!key) throw new UpstreamError(503,'Live access needs a server-side CoinGecko Pro key. Demo data is available separately.');
   let BASE;
@@ -149,7 +274,11 @@ export async function live(days, env=process.env, fetcher=fetch, now=Date.now())
  const pools=await Promise.all(short.map(async p=>{
    const a=p.attributes, id=poolAddress(p), dex=relationship(p,'dex');
    const charts=PREFIX+'/pools/'+id+'/ohlcv/day?aggregate=1&limit='+(days+1)+'&before_timestamp='+complete+'&currency=usd&token='+SOL;
-   const row={id,name:'SOL / USDC',venue:(Object.hasOwn(venueMap,dex)?venueMap[dex]:dex)||'Unknown venue',tvl:nonnegative(a.reserve_in_usd),volume24:nonnegative(a.volume_usd?.h24),feeBps:null,candles:[],historical:false,sources:[list.source]};
+   const spot=token(p,'base_token')===SOL?positive(a.base_token_price_quote_token):positive(a.quote_token_price_base_token);
+   const fee=await venueFee(dex,id,{env,fetcher:venueFetcher,now});
+   const row={id,name:'SOL / USDC',venue:(Object.hasOwn(venueMap,dex)?venueMap[dex]:dex)||'Unknown venue',dex,tvl:nonnegative(a.reserve_in_usd),volume24:nonnegative(a.volume_usd?.h24),spot,
+     feeBps:fee.feeBps,lpShare:fee.lpShare??null,model:fee.model??(/clmm|whirlpool|dlmm/u.test(dex)?'concentrated':'unknown'),activeLiquidity:fee.activeLiquidity??null,feeSource:fee.feeSource??null,feeNote:fee.feeNote??null,
+     candles:[],historical:false,sources:[list.source]};
    try {
      const {json,source}=await cg(charts);
      const payload=json?.data?.attributes?.ohlcv_list;
@@ -157,10 +286,12 @@ export async function live(days, env=process.env, fetcher=fetch, now=Date.now())
      return {...row,candles:parseCandles(payload,complete-days*day,complete),sources:[list.source,source]};
    } catch(e){return {...row,note:e.message};}
  }));
- return {mode:'live',pair:'SOL / USDC',days,windowEnd:complete,pools,rwa:liveSpyUnavailable(),searchSource:list.source};
+ let rwa;
+ try{rwa=await rwaLive(cg);}catch{rwa=liveSpyUnavailable();}
+ return {mode:'live',pair:'SOL / USDC',days,windowEnd:complete,pools,rwa,searchSource:list.source};
 }
 
-export function makeServer({env=process.env,fetcher=fetch}={}){
+export function makeServer({env=process.env,fetcher=fetch,venueFetcher=fetcher}={}){
  return createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   const json=(status,value)=>{
@@ -171,10 +302,14 @@ export function makeServer({env=process.env,fetcher=fetch}={}){
   if(url.pathname==='/api/live/status'){
    return json(200,liveStatus(env));
   }
+  if(url.pathname==='/api/wallet/balances'){
+   try{return json(200,await walletBalances(url.searchParams.get('address')??'',{env,fetcher:venueFetcher}));}
+   catch(e){return json(e instanceof UpstreamError?e.status:500,{error:e instanceof UpstreamError?e.message:'Balances are unavailable.'});}
+  }
   if(url.pathname==='/api/coingecko/terminal'){
    const mode=url.searchParams.get('mode')??'demo', days=Number(url.searchParams.get('days')??'30');
    if(!['demo','live'].includes(mode)||![7,30,90].includes(days))return json(400,{error:'Select Demo or Live and a 7, 30 or 90 day window.'});
-   try{return json(200,mode==='demo'?fixture(days):await live(days,env,fetcher));}
+   try{return json(200,mode==='demo'?fixture(days):await live(days,env,fetcher,Date.now(),venueFetcher));}
    catch(e){return json(e instanceof UpstreamError?e.status:500,{error:e instanceof UpstreamError?e.message:'Live data is unavailable. No fixture data was substituted.'});}
   }
   const entry=staticFiles[url.pathname];

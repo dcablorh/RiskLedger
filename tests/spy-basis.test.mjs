@@ -81,7 +81,8 @@ test('served demo shows an explicit fixture and old RWA environment inputs canno
  const online=await live(7,{COINGECKO_API_KEY:'test-only',RWA_LABEL:'SPYx',RWA_MINT:SPY.mint,RWA_REFERENCE_CG_ID:'sp500-xstock'},()=>{
   calls++;return Response.json({data:[]});
  });
- assert.equal(calls,1);
+ // 1 pool search + 3 SPYx reads (token, pools, simple price); env RWA_* inputs are ignored.
+ assert.equal(calls,4);
  assert.equal(online.rwa.state,'unavailable');assert.equal(online.rwa.bps,null);
 });
 
@@ -110,6 +111,10 @@ test('served demo drives the UI and downloads a memo with the same synthetic bas
  let finished;
  const done=new Promise(resolve=>{finished=resolve;});
  globalThis.fetch=async(path,options)=>{
+   if(path.startsWith('/api/wallet/balances?')){
+     assert.match(path,/address=9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM/u);
+     return {ok:true,async json(){return {address:'9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',sol:2.05,usdc:50,slot:5,source:{host:'rpc.test',at:'2026-12-12T00:00:00.000Z'}};}};
+   }
    assert.match(path,/^\/api\/coingecko\/terminal\?/u);
    const response=await realFetch(origin+(injectFixture?path.replace('mode=live','mode=demo'):path),options);
    return {ok:response.ok,async json(){const data=await response.json();setImmediate(finished);return modeOverride?{...data,mode:modeOverride}:data;}};
@@ -157,9 +162,10 @@ test('served demo drives the UI and downloads a memo with the same synthetic bas
   const request=el('wallet').listeners.click();
   await el('wallet').listeners.click();
   assert.equal(calls,1);
-  connect({publicKey:'test-fixture-key'});
+  connect({publicKey:'9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM'});
   await request;
-  assert.match(el('wallet-state').textContent,/Connected:/u);
+  assert.match(el('wallet-state').textContent,/Balances for 9WzD…AWWM at slot 5/u);
+  assert.equal(el('bal-sol').textContent,'2.05 SOL');
   await el('wallet').listeners.click();
   assert.equal(el('wallet').textContent,'Disconnect wallet');
   assert.match(el('wallet-state').textContent,/may still be connected/u);

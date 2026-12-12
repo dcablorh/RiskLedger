@@ -32,6 +32,7 @@ test('live adapter selects correct mints and records endpoint provenance without
  const at=Date.parse('2026-12-10T12:00:00Z');
  const base={attributes:{address:pool,reserve_in_usd:'920000',volume_usd:{h24:'75000'}},relationships:{dex:{data:{id:'raydium-cpmm'}},base_token:{data:{id:'solana_'+USDC}},quote_token:{data:{id:'solana_'+SOL}}}};
  const calls=[];
+ const venueFetcher=async()=>new Response('unavailable',{status:503});
  const fetcher=async (url,opts)=>{
    calls.push(url);assert.match(url,/^https:\/\/pro-api\.coingecko\.com\//u);
    assert.equal(opts.headers['x-cg-pro-api-key'],'example-test-secret');
@@ -40,16 +41,18 @@ test('live adapter selects correct mints and records endpoint provenance without
     const day0=Math.floor(at/1000/day)*day;
     return Response.json({data:{attributes:{ohlcv_list:[[day0-2*day,1,1,1,100,527],[day0-day,1,1,1,110,521],[day0,1,1,1,40,2]]}}});
    }
+   if(url.includes('XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W'))return Response.json({data:null});
    return Response.json({data:[null,{attributes:{address:'not-a-pool'}},base,base]});
  };
- const result=await live(7,{COINGECKO_API_KEY:'example-test-secret'},fetcher,at);
+ const result=await live(7,{COINGECKO_API_KEY:'example-test-secret'},fetcher,at,venueFetcher);
  assert.equal(result.windowEnd,Math.floor(at/1000/day)*day-day);
  assert.equal(result.mode,'live');assert.equal(result.pools.length,1);
  assert.equal(result.pools[0].venue,'Raydium CPMM');assert.equal(result.pools[0].tvl,920000);
  assert.equal(result.pools[0].candles.length,2);assert.equal(result.pools[0].candles.at(-1).close,110);
- assert.equal(result.pools[0].feeBps,null);assert.equal(result.pools[0].sources.length,2);
+ assert.equal(result.pools[0].feeBps,null);assert.match(result.pools[0].feeNote,/verified fee tier/);assert.equal(result.pools[0].sources.length,2);
+ assert.equal(result.rwa.state,'unavailable');
  assert.equal(JSON.stringify(result).includes('example-test-secret'),false);
- assert.equal(calls.length,2);
+ assert.equal(calls.filter(u=>!u.includes('XsoCS1')).length,2);
 });
 test('the real browser entry point serves, demo is labeled, and failing live does not swap to fixture',async(t)=>{
  const server=makeServer({env:{},fetcher:()=>assert.fail('No unknown external fetch')});
