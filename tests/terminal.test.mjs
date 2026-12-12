@@ -67,6 +67,22 @@ test('the real browser entry point serves, demo is labeled, and failing live doe
  assert.equal((await fetch(origin+'/api/coingecko/terminal?days=500')).status,400);
  assert.equal((await fetch(origin+'/api/coingecko/terminal',{method:'POST'})).status,405);
  assert.equal((await fetch(origin+'/.env')).status,404);
+ const status=await(await fetch(origin+'/api/live/status')).json();
+ assert.equal(status.hasCoinGeckoKey,false);
+ assert.equal(status.baseOk,true);
+ assert.equal(status.pair.base,SOL);
+ assert.equal(JSON.stringify(status).includes('example-test-secret'),false);
+});
+
+test('live rejects disallowed CoinGecko base URLs and never fabricates pools',async()=>{
+ await assert.rejects(
+  ()=>live(7,{COINGECKO_API_KEY:'example-test-secret',COINGECKO_BASE_URL:'https://evil.example/api/v3'},()=>assert.fail('must not fetch')),
+  /allowlisted/i,
+ );
+ const {resolveCoinGeckoBase}=await import('../server.mjs');
+ assert.equal(resolveCoinGeckoBase({}),'https://pro-api.coingecko.com/api/v3');
+ assert.equal(resolveCoinGeckoBase({COINGECKO_BASE_URL:''}),'https://pro-api.coingecko.com/api/v3');
+ assert.equal(resolveCoinGeckoBase({COINGECKO_BASE_URL:'https://api.coingecko.com/api/v3'}),'https://api.coingecko.com/api/v3');
 });
 
 

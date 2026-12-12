@@ -4,10 +4,14 @@ import {readFile} from 'node:fs/promises';
 import {number, positive, nonnegative} from './public/math.mjs';
 import {compareSpyBasis, syntheticSpyPair, liveSpyUnavailable} from './public/spy-basis.mjs';
 
-const SOL='So11111111111111111111111111111111111111112';
-const USDC='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+export const SOL='So11111111111111111111111111111111111111112';
+export const USDC='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const PREFIX='/onchain/networks/solana';
-const BASE='https://pro-api.coingecko.com/api/v3';
+const DEFAULT_BASE='https://pro-api.coingecko.com/api/v3';
+const ALLOWED_BASES=new Set([
+  'https://pro-api.coingecko.com/api/v3',
+  'https://api.coingecko.com/api/v3',
+]);
 const day=86400;
 const address=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/u;
 const registry=new Map();
@@ -35,6 +39,39 @@ function fixture(days) {
  return {mode:'demo',pair:'SOL / USDC',days,windowEnd:t,pools,rwa:compareSpyBasis(syntheticSpyPair())};
 }
 class UpstreamError extends Error { constructor(status,message) {super(message);this.status=status;} }
+
+/** Resolve and allowlist CoinGecko API root. Never invent a host. */
+export function resolveCoinGeckoBase(env=process.env) {
+  const configured=typeof env.COINGECKO_BASE_URL==='string'?env.COINGECKO_BASE_URL.trim():'';
+  const raw=(configured||DEFAULT_BASE).replace(/\/+$/u,'');
+  if (!ALLOWED_BASES.has(raw)) {
+    throw new UpstreamError(500,'COINGECKO_BASE_URL must be an allowlisted CoinGecko API root.');
+  }
+  return raw;
+}
+
+export function hasCoinGeckoKey(env=process.env) {
+  return Boolean(env.COINGECKO_API_KEY?.trim());
+}
+
+export function liveStatus(env=process.env) {
+  let baseUrl=DEFAULT_BASE;
+  let baseOk=true;
+  try { baseUrl=resolveCoinGeckoBase(env); }
+  catch { baseOk=false; }
+  return {
+    hasCoinGeckoKey:hasCoinGeckoKey(env),
+    baseUrl,
+    baseOk,
+    pair:{base:SOL,quote:USDC,label:'SOL / USDC'},
+    network:'solana',
+    // Never include the key. Live numbers are only available after a live fetch.
+    note:hasCoinGeckoKey(env)
+      ?'Server key present. Use Live CoinGecko mode or smoke:live for pool numbers.'
+      :'Live access needs a server-side CoinGecko Pro key. Demo data is available separately.',
+  };
+}
+
 export function parseCandles(rows, min, max, invert=false) {
   if (!Array.isArray(rows)) return [];
   const unique=new Map(),conflicts=new Set();
@@ -59,21 +96,34 @@ function poolAddress(p) {
  const id = p?.attributes?.address;
  return typeof id==='string' && address.test(id) ? id : null;
 }
+function apiKeyHeader(base, key) {
+  // Pro host uses Pro header; demo/public host uses demo header. Never send both.
+  return base.includes('pro-api.coingecko.com')
+    ? {'x-cg-pro-api-key':key}
+    : {'x-cg-demo-api-key':key};
+}
 export async function live(days, env=process.env, fetcher=fetch, now=Date.now()) {
  const key=env.COINGECKO_API_KEY?.trim();
  if (!key) throw new UpstreamError(503,'Live access needs a server-side CoinGecko Pro key. Demo data is available separately.');
+  let BASE;
+  try { BASE=resolveCoinGeckoBase(env); }
+  catch (e) {
+    if (e instanceof UpstreamError) throw e;
+    throw new UpstreamError(500,'COINGECKO_BASE_URL must be an allowlisted CoinGecko API root.');
+  }
  // Allowlisted request paths only; no caller-supplied endpoint or host.
  async function cg(path){
-   const cached=registry.get(path);
+   const cacheKey=BASE+path;
+   const cached=registry.get(cacheKey);
    if (env===process.env && fetcher===fetch && cached?.until>now) return cached.value;
    let response;
-   try {response=await fetcher(BASE+path,{headers:{'x-cg-pro-api-key':key},signal:AbortSignal.timeout(8000),redirect:'error'});}
+   try {response=await fetcher(BASE+path,{headers:apiKeyHeader(BASE,key),signal:AbortSignal.timeout(8000),redirect:'error'});}
    catch {throw new UpstreamError(502,'CoinGecko could not be reached. No fixture data was substituted.');}
    if (!response.ok) throw new UpstreamError(response.status===429?429:502,response.status===429?'CoinGecko quota reached. Try again shortly.':'CoinGecko rejected the live request. Verify the key and plan on the server.');
    let json;
    try {json=await response.json();} catch {throw new UpstreamError(502,'CoinGecko did not return usable data.');}
    const value={json,source:{path,at:new Date(now).toISOString()}};
-   if (env===process.env && fetcher===fetch) registry.set(path,{until:now+45000,value});
+   if (env===process.env && fetcher===fetch) registry.set(cacheKey,{until:now+45000,value});
    return value;
  }
  const list=await cg(PREFIX+'/tokens/'+SOL+'/pools?include=dex&page=1');
@@ -118,6 +168,9 @@ export function makeServer({env=process.env,fetcher=fetch}={}){
    res.end(JSON.stringify(value));
   };
   if(req.method!=='GET')return json(405,{error:'Only GET is supported.'});
+  if(url.pathname==='/api/live/status'){
+   return json(200,liveStatus(env));
+  }
   if(url.pathname==='/api/coingecko/terminal'){
    const mode=url.searchParams.get('mode')??'demo', days=Number(url.searchParams.get('days')??'30');
    if(!['demo','live'].includes(mode)||![7,30,90].includes(days))return json(400,{error:'Select Demo or Live and a 7, 30 or 90 day window.'});
@@ -137,4 +190,3 @@ if(import.meta.url.endsWith('/server.mjs') && process.argv[1] && new URL('file:/
   const port=Number(process.env.PORT??'3811');
   makeServer().listen(port,'127.0.0.1',()=>console.log('Risk Ledger ready at http://127.0.0.1:'+port));
 }
-
