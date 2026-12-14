@@ -1,51 +1,65 @@
 # Range Almanac — Solana Liquidity Research Desk
 
-**Submission description:** Compare Solana liquidity pools before you commit capital. Range Almanac shows how price ranges change fee exposure and impermanent loss, then exports the assumptions and sources behind the decision.
+**Pitch:** Before you deposit into a Solana pool, see what the fee estimate leaves out: compare one position across live SOL/USDC pools and price ranges, then export the decision with its sources.
 
-**Track:** [Trading & Financial Markets](https://superteam.fun/earn/listing/long-tail-trading-and-financial-markets-with-coingecko-data/)
+**Track:** [Trading & Financial Markets](https://superteam.fun/earn/listing/long-tail-trading-and-financial-markets-with-coingecko-data/) · **Live:** https://risk-ledger-nine.vercel.app · Data by CoinGecko API
 
-## Why this matters
+## Problem
 
-A liquidity provider choosing where to put $1,000 needs to know more than the pool's advertised yield. Two SOL/USDC pools can have very different fee tiers, trading activity and range exposure. Range Almanac helps the provider compare the same position across pools, see when it would stop earning fees, and share a risk memo that another person can review.
+A liquidity provider putting $1,000 into SOL/USDC sees one advertised APR per pool. That number hides three things: the fee tier and the share of fees an LP actually keeps, how often a concentrated range is out of range and earning nothing, and impermanent loss over the same window. Range Almanac puts fees and IL in the same dollars for the same position, across the venues CoinGecko lists, and states every assumption it makes.
 
-| What the judge can check | How to verify |
+## Judge quick start (60 seconds)
+
+1. Open https://risk-ledger-nine.vercel.app, pick **30 days**, press **Load pools**. Four live SOL/USDC pools (Orca, Raydium CLMM, Meteora DLMM, Raydium AMM) load with fee tiers read from each venue's API. The line above the table is a survivorship check over every SOL/USDC pool CoinGecko lists on its first three result pages.
+2. Click **Orca**, then switch **Position range** between Full, Wide (±25%) and Tight (±10%). Fees count only in-range days; IL, days in range and capital efficiency update.
+3. Click **Meteora**. An amber **Fallback: pool-average fees** badge appears because DLMM active-bin liquidity is not read.
+4. In **SPYx basis**, read the live SPYx mark and the automatic cross-issuer check against Ondo SPYON and the Robinhood SPY token. Type a SPY price from your broker: the result is labelled a premium or discount against a *user-supplied* reference, stamped with the time you entered it.
+5. Paste any Solana address under **Size from wallet balances**, press **Read balances**, then **Export risk memo**. The memo lists every endpoint used. No transaction is created.
+
+## How CoinGecko data drives it
+
+All CoinGecko calls are made server-side in [`server.mjs`](server.mjs) (function `live()` and `rwaLive()`), with the key in a server-only env var, a 45 s cache, an allowlisted host and no fixture substitution on error.
+
+| Endpoint | Used for | Code |
+|---|---|---|
+| `/onchain/networks/solana/tokens/{WSOL}/pools?include=dex&page=1` | Pool universe; exact WSOL + USDC mint filter | `server.mjs` `live()` |
+| same, `page=2` and `page=3` | Survivorship count (listed vs analysed vs pools under $1k 24h volume) | `server.mjs` `live()` → `public/ui.mjs` `renderPools()` |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/day` | Daily SOL/USD closes (IL path, in-range days) and daily pool volume (fees) | `server.mjs` `live()` → `public/clmm.mjs` |
+| `/onchain/networks/solana/tokens/{SPYx}` | SPYx onchain mark, 24h volume, liquidity | `server.mjs` `rwaLive()` |
+| `/onchain/networks/solana/tokens/{SPYx}/pools?include=dex` | Top SPYx pools | `server.mjs` `rwaLive()` |
+| `/simple/token_price/solana?contract_addresses={SPYx}…` | CoinGecko aggregate SPYx price | `server.mjs` `rwaLive()` |
+| `/simple/price?ids=spdr-s-p-500-etf-ondo-tokenized-etf,spdr-s-p-500-etf-trust-robinhood-tokenized-stock` | Cross-issuer SPY check (tokenized peers, not NYSE Arca) | `server.mjs` `rwaLive()` → `public/ui.mjs` |
+
+## How Solana is used
+
+- Pools are identified by mainnet mint addresses (WSOL, USDC, SPYx `XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W`), never by symbol.
+- Raydium CLMM active liquidity and price are read from the PoolState account over Solana RPC; Orca Whirlpool liquidity comes from the Orca API. Both feed the fee-share model in [`public/clmm.mjs`](public/clmm.mjs).
+- Wallet sizing: Phantom/Solflare connect or a pasted address → `getBalance` + `getTokenAccountsByOwner` (USDC) over Solana RPC → position size and a rebalance plan (target SOL/USDC split and the swap needed).
+- Range Almanac is read-only by design: it signs and sends nothing, so it has no Devnet transactions. Its end-to-end evidence is the set of live runs below.
+
+## Evidence
+
+| Item | Result |
 |---|---|
-| Pool comparison and range risk | Load the live 30-day snapshot, pick a pool and switch between Wide and Tight. The scenario shows fee estimates, impermanent loss and time in range. |
-| Wallet sizing and SPYx basis | Read a public Solana wallet to size a position. Enter a dated SPY price from a broker to compare it with the live SPYx mark. |
-| Reproducible decision | Export the Markdown memo. It records the selected pool, modeled assumptions and source links. |
+| Tests | `npm test`: 29/29 passing (range IL, fee model, basis, peers, survivorship, fail-closed live adapter, HTTP contract) |
+| Live runs on the deployed site, 14 Dec 2026 (UTC) | 7-day, 30-day and 90-day snapshots: 4 pools each with 8 / 31 / 91 daily candles; survivorship check: 7 SOL/USDC pools listed on pages 1–3, 4 analysed, 0 under $1k 24h volume |
+| Wallet reads (live) | 3 public mainnet wallets read through `/api/wallet/balances` (CLZgo6…, 5HmfQs…, ecvspN…), each returning SOL, USDC and slot |
+| Cross-issuer check (live, 20:39 UTC) | SPYx $707.06 vs Ondo SPYON $704.28 (+39 bps) and Robinhood SPY token $700.33 (+96 bps) |
+| Screenshots (live data) | [Pools + survivorship](docs/screenshots/live-01-pools.png) · [Meteora fallback badge](docs/screenshots/live-02-meteora-fallback.png) · [SPYx basis, peers, user-supplied reference](docs/screenshots/live-03-spyx-basis.png) (the 700.12 SPY figure in this capture is an example input) |
 
-**If the demo is unavailable:** Start with the [screenshots](docs/screenshots/README.md) and the [walkthrough](docs/demo-script.md). Run `npm test` to check the range math, basis validation and terminal behavior. [Scenario math](public/clmm.mjs) and the [provider adapters](server.mjs) are the code entry points.
+## Built since December 1
 
-### Live browser evidence
+Range-aware CLMM planner, venue fee tiers and active-liquidity fee share, Meteora pool-average fallback with a visible badge, live SPYx panel with cross-issuer peers and a user-supplied, timestamped basis calculator, survivorship count, wallet sizing with a rebalance plan, and the cited risk memo.
 
-These captures show the hosted app with live data at the time of testing. Market values can change.
+## Limitations
 
-[Landing page](docs/screenshots/judge-landing.jpg) · [Live pools](docs/screenshots/judge-live-pools.jpg)
+- No licensed NYSE Arca feed: basis against SPY is computed only from a price you type. The automatic check compares other issuers' tokens, not the share price.
+- Meteora DLMM active-bin liquidity is not read; DLMM uses the labelled pool-average fee model.
+- One pair (SOL/USDC). Survivorship counts cover CoinGecko's first three result pages, and only four pools are modelled.
+- Fees are judged on daily closes with today's active liquidity held constant; swap fees and slippage are excluded from the rebalance plan.
+- The rebalance plan is advisory; no rebalance transaction is built.
 
-### How CoinGecko API is used
-
-CoinGecko provides the Solana pool universe, price candles, volume and liquidity, and the SPYx token mark.
-
-### How Solana is used
-
-Venue APIs and Solana RPC supply pool parameters and public wallet balances. The app uses those inputs for its own fee and range models. The SPY leg is analyst-supplied because the app has no independent equity feed.
-
-**Deployed program used by the project:** Orca Whirlpools on Solana mainnet, `whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc`. Range Almanac analyzes pools from this third-party program and other venues. The repository is a read-only application. [Mainnet Explorer](https://explorer.solana.com/address/whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc) · [Orca deployment reference](https://github.com/orca-so/whirlpools#whirlpools)
-
-### Built during the December 1–15 window
-
-The range-aware LP planner, live venue fee and active-liquidity inputs, SPYx basis calculator, wallet sizing and cited risk memo.
-
-**Judging focus:** Show the same position across ranges. Point out fee, liquidity and price-window assumptions before explaining the result.
-
-**Pitch:** “Before you deposit into a Solana pool, see what the fee estimate leaves out. Compare the same position across pools, change the range, and export the decision with its sources.”
-
-**Track:** Trading & Financial Markets (Long Tail)  
-Independent entry: compare live Solana LP pools with **range-aware concentrated-liquidity (CLMM) math**, live venue fee tiers, and fee share based on active liquidity. Track a **live SPYx (tokenized S&P 500) mark** from CoinGecko, read a real wallet's SOL/USDC balances, and export a risk memo with a **non-custodial rebalance plan**. No transaction is built, signed, or sent.
-
-**Live demo:** https://risk-ledger-nine.vercel.app now serves the Range Almanac redesign from `main`. The repository and demo URL are unchanged. To run it yourself, use the local setup below.
-
-> **Data limits:** The app displays an unavailable state without a server key. TVL, volume, fee tiers and prices come from the available providers. IL is a modeled estimate. In live mode, SPYx prices, volume, and liquidity come from CoinGecko. No independent NYSE Arca SPY feed is connected, so basis is computed only from a SPY reference price that the analyst enters.
+## Reference
 
 ### What to verify if a server-side live key is configured (SOL / USDC, 30 days)
 
@@ -96,6 +110,8 @@ Optional: set `PORT` in `.env` if `3811` is taken. For live pools later, set ser
 4. `/onchain/networks/solana/tokens/{SPYx}` — SPYx onchain price, 24h volume, total pool liquidity  
 5. `/onchain/networks/solana/tokens/{SPYx}/pools?include=dex` — top SPYx pools (price, liquidity, volume)  
 6. `/simple/token_price/solana?contract_addresses={SPYx}&vs_currencies=usd&include_24hr_vol=true&include_last_updated_at=true` — CoinGecko aggregate SPYx price  
+7. `/simple/price?ids=spdr-s-p-500-etf-ondo-tokenized-etf,spdr-s-p-500-etf-trust-robinhood-tokenized-stock&vs_currencies=usd&include_last_updated_at=true` — cross-issuer tokenized SPY peers  
+8. Pool list pages 2 and 3 — survivorship count only  
 
 **Venue fee-tier sources (public, keyless, fixed hosts):** Orca `https://api.orca.so/v2/solana/pools/{id}` (`feeRate`, `protocolFeeRate`, `liquidity`), Raydium `https://api-v3.raydium.io/pools/info/ids?ids={id}` (`feeRate`, CLMM `config.protocolFeeRate`/`fundFeeRate`), Meteora `https://dlmm.datapi.meteora.ag/pools/{id}` (`pool_config.base_fee_pct`, `protocol_fee_pct`). Raydium CLMM active liquidity is read from the PoolState account over Solana RPC. If a venue API fails, the fee field stays empty with a note and is **never guessed**.
 
@@ -123,8 +139,8 @@ Attribution on every terminal screen: **Data by CoinGecko API** ([guide](https:/
 - **Fees (apples to apples with IL):** `Σ in-range days  dailyPoolVolume × feeTier × LPshare × L_pos / (L_active + L_pos)`. `L_active` is the live active-tick liquidity (Orca API, Raydium PoolState) or `TVL / 2√P` for xy=k pools. It is a current snapshot, assumed constant over the window. Meteora DLMM active-bin liquidity is not read, so DLMM uses the pool-average fee per dollar of TVL while in range. That assumes your range is as concentrated as the average LP, and it is labeled in the UI. DLMM has no full-range option because its positions are bin-bounded. In-range is judged on daily closes.  
 - **Net:** LP value − HODL value (IL$) + modeled fees. This is a sensitivity scenario, not a return forecast.  
 - **Rebalance plan:** SOL share of value at current price `P` = `x·P / (x·P + y)` for the chosen band. Swap fees and slippage are excluded and labeled.  
-- **Basis:** `10_000 × (SPYx / multiplier / SPY_ref − 1)` bps, computed only after an analyst enters a SPY reference price. Synthetic demo uses the attested-pair adapter.  
-- **Survivorship:** live page-1 discovery is active pools only — no survivorship-free claim.
+- **Basis:** `10_000 × (SPYx / multiplier / SPY_ref − 1)` bps, computed only after you enter a SPY reference price; it is labelled user-supplied and stamped with the entry time. Cross-issuer peers use `10_000 × (SPYx / peer − 1)`. Synthetic demo uses the attested-pair adapter.  
+- **Survivorship:** the UI counts every SOL/USDC pool CoinGecko lists on result pages 1–3 and how many traded under $1,000 in 24h; only four are modelled, so the snapshot is not survivorship-free.
 
 Estimates are not financial advice.
 
@@ -136,7 +152,7 @@ The following captures show the Range Almanac local preview, not live-market ver
 
 - [Desktop research desk](docs/screenshots/range-almanac-desktop.webp) — the original illustration and actual research instrument, with no figures on entry.
 - [Mobile research desk](docs/screenshots/range-almanac-mobile.webp) — the initial workspace and its explicit source controls.
-- [Synthetic dashboard](docs/screenshots/range-almanac-synthetic.webp) — labeled local examples, not CoinGecko data.
+- Live-data captures are in the Evidence table above.
 
 Earlier published-release screenshots remain in [the archive](docs/screenshots/README.md). Illustration never represents market data. See [the design system](docs/brand-system.md) for typography, palette, components and truth states.
 
@@ -182,7 +198,7 @@ Live mode shows real CoinGecko SPYx data. The synthetic demo keeps an illustrate
 
 **Shipped:** live SOL/USDC pool terminal with venue fee tiers, range-aware CLMM IL and fees, active-liquidity fee share, a live SPYx CoinGecko panel with a basis calculator, real wallet balance reads with a rebalance plan, a Markdown memo, a fail-closed live BFF with smoke tests, a synthetic walkthrough, and CoinGecko attribution.
 
-**Not claimed:** an independent live SPY equity feed, survivorship-free retained pool series, Meteora DLMM active-bin liquidity (it uses the labeled pool-average model), or signable rebalance transactions (the plan is non-custodial and advisory).
+**Not claimed:** an independent live SPY equity feed (peers are other tokenized SPY issuers), survivorship-free retained pool series, Meteora DLMM active-bin liquidity (it uses the labeled pool-average model), or signable rebalance transactions (the plan is non-custodial and advisory).
 
 ---
 
