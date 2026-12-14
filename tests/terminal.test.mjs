@@ -52,7 +52,9 @@ test('live adapter selects correct mints and records endpoint provenance without
  assert.equal(result.pools[0].feeBps,null);assert.match(result.pools[0].feeNote,/verified fee tier/);assert.equal(result.pools[0].sources.length,2);
  assert.equal(result.rwa.state,'unavailable');
  assert.equal(JSON.stringify(result).includes('example-test-secret'),false);
- assert.equal(calls.filter(u=>!u.includes('XsoCS1')).length,2);
+ // pool search, pool candles, the cross-issuer SPY peer price read, and 2 survivorship pool-list pages
+ assert.equal(calls.filter(u=>!u.includes('XsoCS1')).length,5);
+ assert.equal(result.survivorship.analysed,1);assert.ok(result.survivorship.listed>=1);
 });
 test('the real browser entry point serves, demo is labeled, and failing live does not swap to fixture',async(t)=>{
  const server=makeServer({env:{},allowFixtures:true,fetcher:()=>assert.fail('No unknown external fetch')});

@@ -64,6 +64,7 @@
         <div class="metrics scenario-metrics"><div><span>Period fee estimate</span><strong id="fees">—</strong></div><div><span>IL vs hold</span><strong id="il">—</strong></div><div class="net"><span>Net vs hold</span><strong id="net">—</strong></div><div><span>Annualized fee est.</span><strong id="apr">—</strong></div></div>
         <div class="metrics range-metrics"><div><span>IL % (range-aware)</span><strong id="il-pct">—</strong></div><div><span>Days in range</span><strong id="in-range">—</strong></div><div><span>Capital efficiency</span><strong id="efficiency">—</strong></div></div>
         <p id="bounds" class="small-help mono"></p>
+        <p id="fee-model-badge" class="badge-assumption" hidden></p>
         <p id="model-note" class="assumption"></p>
         <div class="chart" id="chart"></div>
         <details><summary>Method and data sources</summary><p id="method"></p><ul id="sources"></ul></details>
@@ -85,12 +86,13 @@
           <div class="basis-pair"><div><span>SPYx · CoinGecko onchain</span><strong id="rwa-price">—</strong><small id="rwa-price-when"></small></div><div><span>SPYx · CoinGecko aggregate</span><strong id="rwa-agg">—</strong><small id="rwa-agg-when"></small></div></div>
           <div class="basis-pair"><div><span>24h volume (Solana)</span><strong id="rwa-vol">—</strong></div><div><span>Pool liquidity (Solana)</span><strong id="rwa-liq">—</strong></div></div>
           <p class="small-help">Top SPYx pools</p><ul id="rwa-pools" class="mono-list"></ul>
+          <p class="small-help"><strong>Cross-issuer check (automatic).</strong> SPYx against other issuers' tokenized SPY, priced by CoinGecko. These are tokenized peers, not the NYSE Arca share price.</p><ul id="rwa-peers" class="mono-list"></ul>
         </div>
         <div id="basis-calc" class="basis-calc" hidden>
           <strong>Basis calculator</strong>
-          <p class="small-help">Reference equity feed optional — enter a live SPY reference price to compute exact basis bps. No SPY price is assumed.</p>
+          <p class="small-help"><span class="badge-assumption">User-supplied reference</span> Range Almanac has no licensed NYSE Arca feed. Type the SPY share price you see at your broker and when you saw it; the basis is computed against that number and stamped with the time you entered it. No SPY price is assumed or fetched.</p>
           <div class="inputs"><label>SPY reference · USD per share<input id="spy-ref" type="number" min="0" step="any" placeholder="e.g. from your broker"></label><label>xStocks multiplier<input id="spy-mult" type="number" min="0" step="any" value="1"></label></div>
-          <label>Reference as of (optional)<input id="spy-ref-at" type="text" placeholder="e.g. NYSE Arca 2026-12-11 16:00 ET"></label>
+          <label>Reference as of (source and time you saw it)<input id="spy-ref-at" type="text" placeholder="e.g. NYSE Arca 2026-12-11 16:00 ET"></label>
           <p id="basis-calc-out" class="basis-out" role="status"></p>
         </div>
         <div class="basis-metrics" id="basis-metrics" hidden>

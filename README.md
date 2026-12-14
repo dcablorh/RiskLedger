@@ -155,7 +155,7 @@ See [`docs/demo-script.md`](docs/demo-script.md). Live path summary:
 | 2:15–2:40 | SPYx card → live CoinGecko price, volume, and liquidity → enter a SPY reference → basis in bps. |
 | 2:40–3:00 | Export memo → every endpoint is cited → "no transaction created". |
 
-**Demo video link:** _TBD — Royale to record and paste unlisted URL here._
+**Demo video:** coming soon.
 
 ---
 

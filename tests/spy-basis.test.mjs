@@ -81,8 +81,8 @@ test('served demo shows an explicit fixture and old RWA environment inputs canno
  const online=await live(7,{COINGECKO_API_KEY:'test-only',RWA_LABEL:'SPYx',RWA_MINT:SPY.mint,RWA_REFERENCE_CG_ID:'sp500-xstock'},()=>{
   calls++;return Response.json({data:[]});
  });
- // 1 pool search + 3 SPYx reads (token, pools, simple price); env RWA_* inputs are ignored.
- assert.equal(calls,4);
+ // 1 pool search + 3 SPYx reads (token, pools, simple price) + 1 cross-issuer peer price read + 2 survivorship pool-list pages; env RWA_* inputs are ignored.
+ assert.equal(calls,7);
  assert.equal(online.rwa.state,'unavailable');assert.equal(online.rwa.bps,null);
 });
 

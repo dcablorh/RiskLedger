@@ -87,7 +87,8 @@ function poolRow(pool){
 }
 function renderPools(){
  if(!current)return;
- $('coverage').textContent='Top active pools only. Fee tiers come from each venue’s public API; missing candles are not proof of failure or delisting, and this snapshot is not survivorship-free.';
+ const sv=current.survivorship;
+ $('coverage').textContent='Top active pools only. Fee tiers come from each venue’s public API; missing candles are not proof of failure or delisting, and this snapshot is not survivorship-free.'+(sv?' Survivorship check: CoinGecko lists '+sv.listed+' SOL / USDC pools on the first '+sv.pagesRead+' result pages; '+sv.analysed+' are analysed here and '+sv.thin+' traded under $1,000 in the last 24h'+(sv.examples.length?' (e.g. '+sv.examples.map(e=>e.name+' on '+e.venue+', TVL '+short(e.tvl)+', 24h vol '+short(e.volume24)).join('; ')+')':'')+'. Pools outside the analysed set are not modelled.':'');
  $('range-col').textContent='IL · '+RANGES[rangeKey(pref)].label;
  const wanted=current.pools;
  if(!wanted.includes(selected)){selected=wanted[0]??null;if(selected)setFormText(selected);}
@@ -129,6 +130,9 @@ function calculate(){
  setMetric('il-pct',m.il,pct);
  $('bounds').textContent=m.bounds?(m.bounds.pb===Infinity?'Range: full (0 → ∞)':'Range: '+money(m.bounds.pa)+' → '+money(m.bounds.pb)+' SOL/USDC'):'';
  $('model-note').textContent=modelNote(m,range);
+ const badge=$('fee-model-badge');
+ badge.hidden=m.shareModel!=='pool-average';
+ badge.textContent=m.shareModel==='pool-average'?'Fallback: pool-average fees. '+(selected.venue||'This venue')+' active-bin liquidity is not read, so this fee estimate assumes the average LP concentration.':'';
  $('method').textContent=[selected.note,!m.coverage?'A daily close is missing at a requested endpoint; period estimates are unavailable, not zero.':null,
   m.coverage&&!m.contiguous?'There is a gap in daily candles; the fee estimate is withheld.':null,
   current.mode==='live'&&feeInput===''?'A live fee tier is not available; enter a verified tier to estimate fees.':null,
@@ -192,6 +196,7 @@ function renderBasis(){
   $('rwa-price').textContent=money(rwa.token.priceUSD);$('rwa-price-when').textContent='CoinGecko onchain · '+rwa.token.observedAt;
   $('rwa-agg').textContent=money(rwa.aggregate?.priceUSD);$('rwa-agg-when').textContent=rwa.aggregate?.lastUpdatedAt?'CoinGecko aggregate · updated '+rwa.aggregate.lastUpdatedAt:'Unavailable';
   $('rwa-vol').textContent=short(rwa.token.volume24);$('rwa-liq').textContent=short(rwa.token.reserveUSD);
+  $('rwa-peers').replaceChildren(...((rwa.peers??[]).length?rwa.peers.map(p=>node('li','vs '+p.label+' '+money(p.priceUSD)+': SPYx '+(p.bps>=0?'+':'')+p.bps+' bps'+(p.lastUpdatedAt?' · peer updated '+p.lastUpdatedAt:''))):[node('li','Peer prices unavailable right now.')]));
   $('rwa-pools').replaceChildren(...(rwa.pools??[]).map(p=>node('li',p.name+' · '+p.dex+' · '+money(p.priceUSD)+' · liquidity '+short(p.reserveUSD)+' · 24h vol '+short(p.volume24))));
   calcBasis();
  }
@@ -206,9 +211,11 @@ function calcBasis(){
  if(!ref){out.textContent='Enter a live SPY share price to compute basis. Nothing is assumed.';out.dataset.value='unavailable';return null;}
  if(bps===null){out.textContent='Enter a positive SPY price and multiplier.';out.dataset.value='unavailable';return null;}
  const p=bps>0?'+':'';
- out.textContent=p+(bps/100).toFixed(2)+'% ('+p+bps.toFixed(0)+' bps) SPYx '+money(rwa.token.priceUSD)+(Number(mult)!==1?' ÷ '+mult:'')+' vs SPY '+money(Number(ref))+($('spy-ref-at').value.trim()?' as of '+$('spy-ref-at').value.trim():'')+'. Not an executable quote.';
+ const enteredAt=new Date().toISOString().slice(0,16).replace('T',' ')+' UTC';
+ const seen=$('spy-ref-at').value.trim();
+ out.textContent='SPYx '+(bps>=0?'premium':'discount')+' '+p+(bps/100).toFixed(2)+'% ('+p+bps.toFixed(0)+' bps): SPYx '+money(rwa.token.priceUSD)+' (CoinGecko, observed '+rwa.token.observedAt+')'+(Number(mult)!==1?' ÷ '+mult:'')+' vs SPY '+money(Number(ref))+' (user-supplied reference'+(seen?', seen '+seen:', source and time not given')+'; entered '+enteredAt+'). Not an executable quote.';
  out.dataset.value='estimated';
- return {bps,ref:Number(ref),mult:Number(mult),at:$('spy-ref-at').value.trim()};
+ return {bps,ref:Number(ref),mult:Number(mult),at:(seen?seen+'; ':'')+'user-supplied, entered '+enteredAt};
 }
 async function load(e){
  e?.preventDefault();
@@ -297,7 +304,7 @@ $('export').addEventListener('click',()=>{
   'SPYx (CoinGecko onchain, '+rwa.token.mint+'): '+money(rwa.token.priceUSD)+' · observed '+rwa.token.observedAt,
   'SPYx (CoinGecko aggregate): '+money(rwa.aggregate?.priceUSD)+' · updated '+(rwa.aggregate?.lastUpdatedAt??'unavailable'),
   'SPYx 24h volume '+money(rwa.token.volume24)+' · pool liquidity '+money(rwa.token.reserveUSD),
-  basis?'Basis vs entered SPY reference '+money(basis.ref)+(basis.at?' ('+basis.at+')':'')+(basis.mult!==1?' with multiplier '+basis.mult:'')+': '+(basis.bps>=0?'+':'')+basis.bps.toFixed(0)+' bps':'Basis: no SPY reference entered; not computed.',
+  basis?'Basis vs user-supplied SPY reference '+money(basis.ref)+(basis.at?' ('+basis.at+')':'')+(basis.mult!==1?' with multiplier '+basis.mult:'')+': '+(basis.bps>=0?'+':'')+basis.bps.toFixed(0)+' bps':'Basis: no SPY reference entered; not computed.',
  ]:basisMemo(rwa);
  const memo=['# Range Almanac scenario','Source: CoinGecko snapshot','Pair: '+current.pair,'Pool: '+selected.id+' / '+selected.venue+' ('+modelLabel(selected.model)+')','Window: '+current.days+' days',
   'Position range: '+range.label+(m.bounds&&m.bounds.pb!==Infinity?' · '+money(m.bounds.pa)+' → '+money(m.bounds.pb):''),

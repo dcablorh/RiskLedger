@@ -183,12 +183,18 @@ export async function venueFee(dex,id,{env=process.env,fetcher=fetch,now=Date.no
   return {feeBps:null,feeNote:'No public fee-tier source is wired for this venue. Enter a verified fee tier to estimate fees.'};
 }
 
+/** Other issuers' tokenized SPY on CoinGecko: an automatic cross-issuer check, never presented as the NYSE Arca share price. */
+export const PEERS=Object.freeze([
+  {id:'spdr-s-p-500-etf-ondo-tokenized-etf',label:'Ondo SPYON'},
+  {id:'spdr-s-p-500-etf-trust-robinhood-tokenized-stock',label:'Robinhood SPY token'},
+]);
 /** Live SPYx (xStocks S&P 500 tracker) data from CoinGecko. Reference SPY share price is never invented. */
 export async function rwaLive(cg){
   const tokenPath=PREFIX+'/tokens/'+SPY.mint;
   const poolsPath=PREFIX+'/tokens/'+SPY.mint+'/pools?page=1&include=dex';
   const simplePath='/simple/token_price/solana?contract_addresses='+SPY.mint+'&vs_currencies=usd&include_24hr_vol=true&include_market_cap=true&include_last_updated_at=true';
-  const [tok,pools,simple]=await Promise.allSettled([cg(tokenPath),cg(poolsPath),cg(simplePath)]);
+  const peerPath='/simple/price?ids='+PEERS.map(p=>p.id).join(',')+'&vs_currencies=usd&include_last_updated_at=true';
+  const [tok,pools,simple,peerRes]=await Promise.allSettled([cg(tokenPath),cg(poolsPath),cg(simplePath),cg(peerPath)]);
   if(tok.status!=='fulfilled')return liveSpyUnavailable();
   const a=tok.value.json?.data?.attributes;
   if(a?.address!==SPY.mint)return liveSpyUnavailable();
@@ -206,6 +212,10 @@ export async function rwaLive(cg){
     aggregate:agg?{priceUSD:positive(agg.usd),volume24:nonnegative(agg.usd_24h_vol),marketCapUSD:nonnegative(agg.usd_market_cap),
       lastUpdatedAt:Number.isSafeInteger(agg.last_updated_at)?new Date(agg.last_updated_at*1000).toISOString():null}:null,
     pools:top,
+    peers:peerRes.status==='fulfilled'?PEERS.map(p=>{const v=peerRes.value.json?.[p.id];const price=positive(v?.usd);const mark=positive(a.price_usd);
+      return price&&mark?{id:p.id,label:p.label,priceUSD:price,lastUpdatedAt:Number.isSafeInteger(v?.last_updated_at)?new Date(v.last_updated_at*1000).toISOString():null,
+        bps:Math.round(10_000*(mark/price-1))}:null;}).filter(Boolean):[],
+    peerSource:peerRes.status==='fulfilled'?peerRes.value.source:null,
     reason:'Live SPYx mark from CoinGecko. No independent NYSE Arca SPY feed is connected, so basis is computed only from a reference price you enter.',
     sources:[tok.value.source,...(pools.status==='fulfilled'?[pools.value.source]:[]),...(simple.status==='fulfilled'?[simple.value.source]:[]),...liveSpyUnavailable().sources],
   };
@@ -291,7 +301,17 @@ export async function live(days, env=process.env, fetcher=fetch, now=Date.now(),
  }));
  let rwa;
  try{rwa=await rwaLive(cg);}catch{rwa=liveSpyUnavailable();}
- return {mode:'live',pair:'SOL / USDC',days,windowEnd:complete,pools,rwa,searchSource:list.source};
+ // Survivorship check: every SOL/USDC pool CoinGecko lists on pages 1-3, not only the four analysed.
+ const more=await Promise.allSettled([2,3].map(n=>cg(PREFIX+'/tokens/'+SOL+'/pools?include=dex&page='+n)));
+ const all=[...candidates];
+ for(const r of more)if(r.status==='fulfilled'&&Array.isArray(r.value.json?.data))for(const p of r.value.json.data){
+   const id=poolAddress(p),b=token(p,'base_token'),q=token(p,'quote_token');
+   if(id&&!seen.has(id)&&((b===SOL&&q===USDC)||(b===USDC&&q===SOL))){seen.add(id);all.push(p);}
+ }
+ const thin=all.filter(p=>(nonnegative(p.attributes?.volume_usd?.h24)??0)<1000);
+ const survivorship={listed:all.length,analysed:short.length,thin:thin.length,pagesRead:1+more.filter(r=>r.status==='fulfilled').length,
+   examples:thin.slice(0,3).map(p=>({name:String(p.attributes?.name??''),venue:relationship(p,'dex'),tvl:nonnegative(p.attributes?.reserve_in_usd),volume24:nonnegative(p.attributes?.volume_usd?.h24)}))};
+ return {mode:'live',pair:'SOL / USDC',days,windowEnd:complete,pools,rwa,survivorship,searchSource:list.source};
 }
 
 export function makeServer({env=process.env,fetcher=fetch,venueFetcher=fetcher,allowFixtures=false}={}){
