@@ -47,6 +47,7 @@ All CoinGecko calls are made server-side in [`server.mjs`](server.mjs) (function
 | Cross-issuer check (live, 20:39 UTC) | SPYx $707.06 vs Ondo SPYON $704.28 (+39 bps) and Robinhood SPY token $700.33 (+96 bps) |
 | Screenshots (live data) | [Pools + survivorship](docs/screenshots/live-01-pools.png) · [Meteora fallback badge](docs/screenshots/live-02-meteora-fallback.png) · [SPYx basis, peers, user-supplied reference](docs/screenshots/live-03-spyx-basis.png) (the 700.12 SPY figure in this capture is an example input) |
 | Secret scan (14 Dec 2026) | Full git history (all 17 commits at scan time) and tracked files searched for the live CoinGecko key and Vercel token values, common key patterns (CG-, gh*_, AKIA, PEM, sk-) and 64-byte keypair arrays: 0 matches |
+| Cold start (14 Dec 2026) | Fresh `git clone` → `cp .env.example .env` → `npm test` (all passing) → start command → `GET /` returned 200, with no API key set |
 
 ## Built since December 1
 
