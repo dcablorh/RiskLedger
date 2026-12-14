@@ -3,7 +3,7 @@
 **Track:** Trading & Financial Markets (Long Tail)  
 Independent entry: compare live Solana LP pools with **range-aware concentrated-liquidity (CLMM) math**, live venue fee tiers, and fee share based on active liquidity. Track a **live SPYx (tokenized S&P 500) mark** from CoinGecko, read a real wallet's SOL/USDC balances, and export a risk memo with a **non-custodial rebalance plan**. No transaction is built, signed, or sent.
 
-**Published demo (prior RiskLedger version):** https://risk-ledger-nine.vercel.app. The Range Almanac redesign is on `main`; the repository and prior demo URL are unchanged. For the redesigned build, use the local setup below.
+**Live demo:** https://risk-ledger-nine.vercel.app now serves the Range Almanac redesign from `main`. The repository and demo URL are unchanged. To run it yourself, use the local setup below.
 
 > **Honesty:** Synthetic demo is labeled and is **not** CoinGecko data. Live CoinGecko mode is **fail-closed** without a server key and never invents TVL, IL, volume, fee tiers, or prices. In live mode, SPYx prices, volume, and liquidity come from CoinGecko. No independent NYSE Arca SPY feed is connected, so basis is computed only from a SPY reference price that the analyst enters. The +1.00% basis card appears only in the synthetic demo.
 
@@ -122,7 +122,7 @@ See [`docs/demo-script.md`](docs/demo-script.md). Live path summary:
 
 ## Deploy / run URL
 
-- **Existing hosted release (not this preview):** https://risk-ledger-nine.vercel.app (Vercel, `api/index.mjs` adapter + `vercel.json`). When live access is configured, keep `COINGECKO_API_KEY` as a sensitive server-only env var. Optional `SOLANA_RPC_URL` (https) overrides the public RPC for balance and PoolState reads.
+- **Hosted (Range Almanac, current `main`):** https://risk-ledger-nine.vercel.app (Vercel, `api/index.mjs` adapter + `vercel.json`). When live access is configured, keep `COINGECKO_API_KEY` as a sensitive server-only env var. Optional `SOLANA_RPC_URL` (https) overrides the public RPC for balance and PoolState reads.
 - **Local:** `npm run dev` → http://127.0.0.1:3811
 
 ---
