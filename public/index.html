@@ -25,41 +25,33 @@
 <main>
   <section class="intro" aria-labelledby="terminal-title">
     <div class="intro-content">
-      <p class="eyebrow">SOLANA LIQUIDITY RESEARCH</p>
-      <h1 id="terminal-title"><span>Read the risk</span> <span>behind the yield.</span></h1>
-      <p class="lede">Compare pool fees and impermanent loss. Export the inputs behind your analysis.</p>
-      <div class="hero-actions">
-        <a class="primary primary-link" href="#filters">Open research desk</a>
-      </div>
+      <p class="eyebrow">Solana liquidity research</p>
+      <h1 id="terminal-title">Before you add liquidity.</h1>
+      <p class="lede">Compare pool fees with impermanent loss, then see what changes when you adjust your range.</p>
     </div>
-    <figure class="intro-art">
-      <picture>
-        <source srcset="/brand/wash-mobile.webp" media="(max-width: 640px)">
-        <img src="/brand/wash.webp" alt="" width="1240" height="875" fetchpriority="high">
-      </picture>
-      <div class="range-marks" aria-hidden="true"><i></i><i></i><i></i></div>
-      <figcaption class="art-caption">Illustration, not market data</figcaption>
-    </figure>
+    <aside class="pool-query" aria-labelledby="query-title">
+      <h2 id="query-title">Open a pool snapshot</h2>
+    <form id="filters" class="toolbar" tabindex="-1">
+      <div class="pair-field"><span>Pair</span><strong>SOL / USDC</strong></div>
+      <label>Window<select id="days" aria-label="Window"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
+      <div class="pair-field"><span>Source</span><strong>CoinGecko</strong></div>
+      <button class="primary" id="load"><span id="load-text">Load pools</span></button>
+    </form>
+    </aside>
   </section>
   <section class="workspace" id="workspace" aria-labelledby="workspace-title">
     <div class="workspace-head"><h2 id="workspace-title">Research desk</h2></div>
     <noscript><p class="state-panel">Enable JavaScript to use the interactive Range Almanac workbench.</p></noscript>
-    <form id="filters" class="toolbar" tabindex="-1">
-      <div class="pair-field"><span>Pair</span><strong>SOL / USDC</strong></div>
-      <label>Window<select id="days" aria-label="Window"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
-      <label>Source<select id="mode" aria-label="Source"><option value="live" selected>Live CoinGecko</option><option value="demo">Synthetic demo</option></select></label>
-      <button class="primary" id="load"><span id="load-text">Load pools</span></button>
-    </form>
-    <p class="provenance-band" id="scope"><strong>Read only.</strong> Live figures cite their sources. Examples are labeled synthetic. No transactions are signed.</p>
+    <p class="provenance-band" id="scope"><strong>Read only.</strong> Live figures cite their sources. No transactions are signed.</p>
     <div class="snapshot-status"><span class="state-dot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">No snapshot loaded.</p></div>
-    <section class="state-panel idle-panel" id="snapshot-idle" aria-label="Synthetic examples">
-      <p>Explore the desk without a live feed.</p><button id="start-demo" type="button">Open synthetic example</button>
+    <section class="state-panel idle-panel" id="snapshot-idle" aria-label="Snapshot instructions">
+      <p>Choose a window and load the live pool snapshot.</p>
     </section>
     <section class="state-panel loading-panel" id="loading" hidden aria-label="Loading snapshot"><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div><h2>Loading snapshot</h2><p>Waiting for the selected source. No estimates are shown until it responds.</p></div></section>
-    <section class="state-panel error-panel" id="load-error" hidden aria-label="Snapshot error"><div class="state-symbol" aria-hidden="true">!</div><div><h2>Snapshot unavailable</h2><p>Nothing was substituted. Retry the selected source, or open synthetic examples instead.</p><div class="actions"><button id="retry" type="button" class="primary">Try again</button><button id="use-demo" type="button">Open synthetic demo</button></div></div></section>
+    <section class="state-panel error-panel" id="load-error" hidden aria-label="Snapshot error"><div class="state-symbol" aria-hidden="true">!</div><div><h2>Snapshot unavailable</h2><p>The live data could not be loaded. Try again.</p><div class="actions"><button id="retry" type="button" class="primary">Try again</button></div></div></section>
     <div id="terminal" class="ledger-grid" hidden aria-label="Liquidity analysis">
       <section class="card pools-card" aria-labelledby="pools-title">
-        <div class="section-head"><div><h2 id="pools-title">Compare liquidity pools</h2></div><label class="check"><input id="historical" type="checkbox"> Include historical example</label></div>
+        <div class="section-head"><h2 id="pools-title">Compare liquidity pools</h2></div>
         <p class="coverage" id="coverage"></p><div class="empty-panel" id="empty-state" hidden><strong>No matching pools</strong><p>This snapshot did not return a SOL / USDC pool. Retry the selected source or load a different window.</p><button id="empty-retry" type="button">Reload snapshot</button></div>
         <p class="scroll-hint">Scroll horizontally to see all pool metrics.</p><div class="scroller" id="pool-table" tabindex="0" aria-label="Pool comparison" role="region"><table><thead><tr><th scope="col">Pool</th><th scope="col">Model</th><th scope="col">Fee tier</th><th scope="col">TVL</th><th scope="col">24h volume</th><th scope="col">Full-range IL</th><th scope="col" id="range-col">IL · selected range</th></tr></thead><tbody id="pools"></tbody></table></div>
       </section>

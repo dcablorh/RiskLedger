@@ -294,7 +294,7 @@ export async function live(days, env=process.env, fetcher=fetch, now=Date.now(),
  return {mode:'live',pair:'SOL / USDC',days,windowEnd:complete,pools,rwa,searchSource:list.source};
 }
 
-export function makeServer({env=process.env,fetcher=fetch,venueFetcher=fetcher}={}){
+export function makeServer({env=process.env,fetcher=fetch,venueFetcher=fetcher,allowFixtures=false}={}){
  return createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   const json=(status,value)=>{
@@ -310,8 +310,8 @@ export function makeServer({env=process.env,fetcher=fetch,venueFetcher=fetcher}=
    catch(e){return json(e instanceof UpstreamError?e.status:500,{error:e instanceof UpstreamError?e.message:'Balances are unavailable.'});}
   }
   if(url.pathname==='/api/coingecko/terminal'){
-   const mode=url.searchParams.get('mode')??'demo', days=Number(url.searchParams.get('days')??'30');
-   if(!['demo','live'].includes(mode)||![7,30,90].includes(days))return json(400,{error:'Select Demo or Live and a 7, 30 or 90 day window.'});
+   const mode=url.searchParams.get('mode')??'live', days=Number(url.searchParams.get('days')??'30');
+   if(![7,30,90].includes(days)||(mode!=='live'&&!(allowFixtures&&mode==='demo')))return json(400,{error:'Select a 7, 30 or 90 day window for a live CoinGecko snapshot.'});
    try{return json(200,mode==='demo'?fixture(days):await live(days,env,fetcher,Date.now(),venueFetcher));}
    catch(e){return json(e instanceof UpstreamError?e.status:500,{error:e instanceof UpstreamError?e.message:'Live data is unavailable. No fixture data was substituted.'});}
   }

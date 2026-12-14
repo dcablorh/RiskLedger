@@ -184,28 +184,32 @@ footer img{display:block;width:9rem;height:auto}
 @media(max-width:350px){h1{font-size:2.77rem}.toolbar select{font-size:.78rem;padding-inline:.5rem .3rem}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.wave i:nth-child(even){height:.75rem}}
 
-/* The artwork opens behind the range marks as the two headline lines settle. */
-.intro { gap:clamp(1.4rem,4.8vw,5.6rem); padding-block:clamp(2.7rem,6.7vw,6.4rem) clamp(1.7rem,4.3vw,4rem); }
-.intro h1 span { display:block; }
-.intro h1 span:last-child { font-style:italic; font-weight:400; }
-.intro-art { aspect-ratio:1.28; border:1px solid #365d59; border-radius:6px; }
-.range-marks { position:absolute; inset:14px; z-index:1; pointer-events:none; border:1px solid #e3f1d961; display:flex; justify-content:space-evenly; }
-.range-marks i { width:1px; height:100%; background:#e3f1d94d; transform-origin:bottom; }
-.art-caption { z-index:2; background:#14292c; padding:.25rem .4rem; border-radius:2px; }
-@media (max-width:760px) {
-  .intro { padding-block:2rem 1.35rem; }
-  .intro-art { aspect-ratio:2.15; max-height:230px; }
+:root {
+  --paper:#f1f3ea; --ink:#192b26; --muted:#46564e; --line:#cdd5cb;
+  --wash:#e8eee7; --control:#788980; --accent:#277962; --accent-ink:#195743; --tint:#e4efe6;
 }
-@media (prefers-reduced-motion:no-preference) {
-  .intro h1 span,.intro .lede,.intro .hero-actions { animation:range-in 245ms cubic-bezier(.2,.78,.27,1) both; }
-  .intro h1 span:last-child { animation-delay:65ms; }
-  .intro .lede { animation-delay:115ms; }
-  .intro .hero-actions { animation-delay:155ms; }
-  .intro-art img { animation:range-focus 250ms ease-out both; }
-  .range-marks i { animation:range-rule 250ms ease-out 90ms both; }
-  .range-marks i:nth-child(2) { animation-delay:140ms; }
-  .range-marks i:nth-child(3) { animation-delay:190ms; }
+.intro {
+  position:relative; overflow:hidden; isolation:isolate;
+  margin-block:clamp(.75rem,2vw,1.5rem) 0;
+  padding:clamp(1.25rem,5vw,4.5rem);
+  background:#122b27; color:#f4f7ed;
+  grid-template-columns:minmax(0,1fr) minmax(0,.7fr); gap:clamp(1.6rem,4vw,4.4rem);
 }
-@keyframes range-in { from { opacity:.35; transform:translateY(12px); } to { opacity:1; transform:none; } }
-@keyframes range-focus { from { opacity:.55; transform:scale(1.09); } to { opacity:1; transform:scale(1); } }
-@keyframes range-rule { from { opacity:0; transform:scaleY(.12); } to { opacity:1; transform:scaleY(1); } }
+.intro::before {
+  content:""; position:absolute; z-index:-1; inset:0; pointer-events:none;
+  background:linear-gradient(90deg,#122b27 15%,#122b27d9 55%,#122b27a6),url("/brand/wash.webp") center 53% / cover;
+}
+.intro .eyebrow { color:#c6deb0; letter-spacing:.13em; }
+.intro h1 { color:inherit; max-width:11ch; font-size:clamp(2.7rem,6.1vw,6.2rem); }
+.intro .lede { color:#e0e9dd; max-width:42ch; }
+.pool-query { color:var(--ink); background:#f8f9f2; padding:clamp(1rem,2.7vw,2rem); border-top:4px solid #c0dca8; min-width:0; }
+.pool-query h2 { margin:0 0 .8rem; font-size:1.17rem; }
+.pool-query .toolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; padding:0; background:transparent; border:0; margin:0; }
+.pool-query #load { grid-column:1 / -1; }
+.workspace-head { border-top:1px solid var(--control); padding-top:1rem; }
+.card,.state-panel { background:#fff; }
+@media(max-width:720px) { .intro { grid-template-columns:minmax(0,1fr); } }
+@media(prefers-reduced-motion:no-preference) {
+  .pool-query { animation:query-enter .38s cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes query-enter { from { opacity:.5; transform:translateY(10px); } }
+}

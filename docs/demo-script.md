@@ -1,5 +1,15 @@
 # ≤3 min demo script — Range Almanac (fail-closed)
 
+## 60-second judging cut
+
+| Time | What to say and show |
+|---|---|
+| 0–10 seconds | Two SOL/USDC pools can quote similar yield while exposing an LP to very different range risk. |
+| 10–40 seconds | Load a live snapshot, pick one active pool and switch between Wide and Tight. Read the fee estimate, loss versus holding, and days in range. |
+| 40–60 seconds | Open the exported Markdown memo and point to the fee source, position inputs and price window. The memo records the assumptions behind the estimate. |
+
+**If the live demo is down:** Use the saved pool capture and point at the fee and range fields. The repository also contains tests for out-of-range positions and missing venue fees.
+
 In the redesign, open the research desk, choose **Live CoinGecko** or explicitly open synthetic examples, and load the snapshot. Record with the footer **Data by CoinGecko API** visible. Prefer **Synthetic demo** for numbers; show Live only to prove honesty if the Analyst key is not bound.
 
 | Time (UTC clock ok) | On camera |

@@ -55,16 +55,16 @@ test('live adapter selects correct mints and records endpoint provenance without
  assert.equal(calls.filter(u=>!u.includes('XsoCS1')).length,2);
 });
 test('the real browser entry point serves, demo is labeled, and failing live does not swap to fixture',async(t)=>{
- const server=makeServer({env:{},fetcher:()=>assert.fail('No unknown external fetch')});
+ const server=makeServer({env:{},allowFixtures:true,fetcher:()=>assert.fail('No unknown external fetch')});
  server.listen(0,'127.0.0.1');
  await once(server,'listening');t.after(()=>server.close());
  const origin='http://127.0.0.1:'+server.address().port;
  const page=await fetch(origin);assert.equal(page.status,200);
  const markup=await page.text();
  assert.match(markup,/<title>Range Almanac · Liquidity Research Desk<\/title>/u);
- assert.match(markup,/<option value="live" selected>/u);
+ assert.match(markup,/<strong>CoinGecko<\/strong>/u);
  assert.match(markup,/No snapshot loaded/u);
- assert.match(markup,/id="start-demo"/u);
+ assert.doesNotMatch(markup,/id="start-demo"/u);
  for(const name of ['mark.svg','wordmark.svg','favicon.svg','wash.webp','wash-mobile.webp']){
   const asset=await fetch(origin+'/brand/'+name);
   assert.equal(asset.status,200);
@@ -121,11 +121,11 @@ test('validated position and fee inputs use UI bounds and blanks stay unavailabl
  assert.equal(windowMetrics(candles,7,5e6,0).feeWindow,0);
 });
 test('demo windows share candle values on overlapping dates; invalid upstream discovery is not an empty result',async(t)=>{
- const server=makeServer({env:{COINGECKO_API_KEY:'test-only'},fetcher:()=>Response.json({data:null})}).listen(0,'127.0.0.1');
+ const server=makeServer({env:{COINGECKO_API_KEY:'test-only'},allowFixtures:true,fetcher:()=>Response.json({data:null})}).listen(0,'127.0.0.1');
  await once(server,'listening');t.after(()=>server.close());
  const origin='http://127.0.0.1:'+server.address().port+'/api/coingecko/terminal';
- const week=await(await fetch(origin+'?days=7')).json();
- const month=await(await fetch(origin+'?days=30')).json();
+ const week=await(await fetch(origin+'?mode=demo&days=7')).json();
+ const month=await(await fetch(origin+'?mode=demo&days=30')).json();
  assert.equal(week.windowEnd,month.windowEnd);
  for(let i=0;i<week.pools.length;i++)assert.deepEqual(week.pools[i].candles,month.pools[i].candles.slice(-8));
  const invalid=await fetch(origin+'?mode=live&days=7');

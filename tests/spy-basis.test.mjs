@@ -70,7 +70,7 @@ test('historical and prior-close semantics cannot pass as live basis or reuse a 
  assert.equal(compareSpyBasis(p).state,'unavailable');
 });
 test('served demo shows an explicit fixture and old RWA environment inputs cannot manufacture live basis',async(t)=>{
- const server=makeServer({env:{}}).listen(0,'127.0.0.1');
+ const server=makeServer({env:{},allowFixtures:true}).listen(0,'127.0.0.1');
  await once(server,'listening');t.after(()=>server.close());
  const root='http://127.0.0.1:'+server.address().port;
  assert.match(await (await fetch(root)).text(),/SPYx \/ NYSE Arca SPY/u);
@@ -87,12 +87,12 @@ test('served demo shows an explicit fixture and old RWA environment inputs canno
 });
 
 
-test('served demo drives the UI and downloads a memo with the same synthetic basis',async(t)=>{
- const mock=makeServer({env:{}}).listen(0,'127.0.0.1');
+test('the live UI exports a user-entered basis and rejects a synthetic snapshot',async(t)=>{
+ const mock=makeServer({env:{},allowFixtures:true}).listen(0,'127.0.0.1');
  await once(mock,'listening');t.after(()=>mock.close());
  const origin='http://127.0.0.1:'+mock.address().port;
  const realFetch=globalThis.fetch;
- let modeOverride=null,injectFixture=false;
+ let injectFixture=false;
  const html=await(await realFetch(origin)).text();
  const elements=new Map(),downloads=[];
  class Element {
@@ -106,7 +106,7 @@ test('served demo drives the UI and downloads a memo with the same synthetic bas
  }
  for(const [,id] of html.matchAll(/id="([^"]+)"/gu))elements.set(id,new Element());
  const el=id=>elements.get(id);
- el('mode').value='demo';el('days').value='30';el('position').value='1000';
+ el('days').value='30';el('position').value='1000';el('spy-ref').value='700';
  globalThis.document={getElementById:el,createElement:()=>new Element(),createElementNS:()=>new Element()};
  let callsToSnapshot=0;
  globalThis.fetch=async(path,options)=>{
@@ -116,28 +116,31 @@ test('served demo drives the UI and downloads a memo with the same synthetic bas
    }
    assert.match(path,/^\/api\/coingecko\/terminal\?/u);
    callsToSnapshot++;
-   const response=await realFetch(origin+(injectFixture?path.replace('mode=live','mode=demo'):path),options);
-   return {ok:response.ok,async json(){const data=await response.json();return modeOverride?{...data,mode:modeOverride}:data;}};
+   const response=await realFetch(origin+path+'&mode=demo',options);
+   return {ok:response.ok,async json(){
+    const data=await response.json();
+    return {...data,mode:'live',rwa:injectFixture?data.rwa:{
+     state:'live-mark',token:{mint:SPY.mint,priceUSD:707,observedAt:'2026-12-12T00:00:00Z'},sources:[]
+    }};
+   }};
  };
  try{
   await import('../public/ui.mjs');
   assert.equal(callsToSnapshot,0);
   assert.equal(el('terminal').hidden,true);
   assert.equal(el('snapshot-idle').hidden,false);
-  await el('start-demo').listeners.click();
-  assert.equal(el('premium').textContent,'+1.00% (+100 bps)');
-  assert.match(el('basis-note').textContent,/Both figures are synthetic/u);
+  await el('filters').listeners.submit({preventDefault(){}});
+  assert.match(el('basis-calc-out').textContent,/\+1\.00% \(\+100 bps\)/u);
   assert.match(el('coverage').textContent,/missing candles are not proof/u);
   el('export').click();
   assert.equal(downloads[0].download,'range-almanac-risk-memo.md');
   const {resolveObjectURL}=await import('node:buffer');
   const text=await resolveObjectURL(downloads[0].href).text();
   assert.match(text,/^# Range Almanac scenario/u);
-  assert.match(text,/SPYx: USD 707\.00 per scaled token/u);
-  assert.match(text,/SPY: USD 700\.00 per share/u);
-  assert.match(text,/Premium \/ discount: \+1\.00% \(\+100 bps\)/u);
-  assert.match(text,/https:\/\/assets\.backed\.fi\/products\/sp500-xstock/u);
-  assert.match(text,/Synthetic SPY market close/u);
+  assert.match(text,/SPYx \(CoinGecko onchain/u);
+  assert.match(text,/\$707\.00/u);
+  assert.match(text,/\$700\.00/u);
+  assert.match(text,/\+100 bps/u);
   assert.match(text,/No transaction created/u);
   el('position').value='';
   el('position').listeners.input();
@@ -147,23 +150,15 @@ test('served demo drives the UI and downloads a memo with the same synthetic bas
   const invalid=await resolveObjectURL(downloads[1].href).text();
   assert.match(invalid,/Initial size: Unavailable/u);
   assert.equal(invalid.includes('Initial size: $0.00'),false);
-  el('mode').value='live';
-  el('mode').listeners.change();
+  el('days').listeners.change();
   assert.equal(el('terminal').hidden,true);
-  assert.match(el('status').textContent,/Live CoinGecko selected · no snapshot loaded/u);
-  el('mode').value='demo';
-  el('mode').listeners.change();
-  modeOverride='live';
+  assert.match(el('status').textContent,/No snapshot loaded/u);
+  injectFixture=true;
   await el('filters').listeners.submit({preventDefault(){}});
   assert.equal(el('terminal').hidden,true);
   assert.match(el('status').textContent,/unexpected snapshot/u);
   el('export').click();
   assert.equal(downloads.length,2);
-  el('mode').value='live';
-  injectFixture=true;
-  await el('filters').listeners.submit({preventDefault(){}});
-  assert.equal(el('terminal').hidden,true);
-  assert.match(el('status').textContent,/unexpected snapshot/u);
   let calls=0,connect;
   globalThis.window={phantom:{solana:{
     connect(){calls++;return new Promise(resolve=>{connect=resolve;});},

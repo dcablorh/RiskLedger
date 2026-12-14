@@ -87,11 +87,9 @@ function poolRow(pool){
 }
 function renderPools(){
  if(!current)return;
- const demo=current.mode==='demo';
- $('historical').parentElement.hidden=!demo;
- $('coverage').textContent=demo?'Synthetic examples only. The historical row is fictional; missing candles are not proof that a pool died.':'Top active pools only. Fee tiers come from each venue’s public API; missing candles are not proof of failure or delisting, and this snapshot is not survivorship-free.';
+ $('coverage').textContent='Top active pools only. Fee tiers come from each venue’s public API; missing candles are not proof of failure or delisting, and this snapshot is not survivorship-free.';
  $('range-col').textContent='IL · '+RANGES[rangeKey(pref)].label;
- const wanted=current.pools.filter(p=>!p.historical||$('historical').checked);
+ const wanted=current.pools;
  if(!wanted.includes(selected)){selected=wanted[0]??null;if(selected)setFormText(selected);}
  $('pools').replaceChildren(...wanted.map(poolRow));
  $('empty-state').hidden=wanted.length>0;
@@ -155,7 +153,7 @@ function drawChart(m){
  let part=[];
  const flush=()=>{if(part.length>1){const line=document.createElementNS(NS,'polyline');line.setAttribute('points',part.join(' '));svg.append(line);}part=[];};
  fc.forEach((v,i)=>{if(i&&tc[i]-tc[i-1]>86400)flush();part.push((5+390*(tc[i]-tc[0])/(tc.at(-1)-tc[0])).toFixed(1)+','+y(v));});flush();
- chart.append(node('b',(current.mode==='demo'?'Synthetic SOL/USD daily closes · ':'SOL/USD daily closes · ')+money(fc[0])+' → '+money(fc.at(-1))+(finite?' · shaded band = position range':'')),svg);
+ chart.append(node('b','SOL/USD daily closes · '+money(fc[0])+' → '+money(fc.at(-1))+(finite?' · shaded band = position range':'')),svg);
 }
 function planLines(){
  if(!balances||!selected)return null;
@@ -216,18 +214,18 @@ async function load(e){
  e?.preventDefault();
  const version=++sequence;
  controller?.abort();controller=new AbortController();
- const mode=$('mode').value,days=$('days').value;
+ const days=$('days').value;
  current=null;selected=null;
- setPhase('loading',mode==='demo'?'Loading synthetic example…':'Waiting for CoinGecko…');
+ setPhase('loading','Waiting for CoinGecko…');
  try{
-  const r=await fetch('/api/coingecko/terminal?mode='+mode+'&days='+days,{signal:controller.signal});const body=await r.json();
+  const r=await fetch('/api/coingecko/terminal?days='+days,{signal:controller.signal});const body=await r.json();
   if(version!==sequence)return;
   if(!r.ok)throw new Error(typeof body?.error==='string'?body.error:'Data could not be loaded.');
-  if(body?.mode!==mode||body.days!==Number(days)||!Number.isSafeInteger(body.windowEnd)||
-     typeof body.pair!=='string'||(mode==='live'&&body.rwa?.state==='synthetic')||!Array.isArray(body.pools)||!body.pools.every(p=>Array.isArray(p?.candles)&&Array.isArray(p?.sources)))
+  if(body?.mode!=='live'||body.days!==Number(days)||!Number.isSafeInteger(body.windowEnd)||
+     typeof body.pair!=='string'||body.rwa?.state==='synthetic'||!Array.isArray(body.pools)||!body.pools.every(p=>Array.isArray(p?.candles)&&Array.isArray(p?.sources)))
      throw new Error('Received an unexpected snapshot. No results were shown.');
   current=body;renderPools();
-  setPhase('ready',(body.mode==='demo'?'Synthetic demo · ':'CoinGecko snapshot · ')+body.pair+' · '+body.days+' days');
+  setPhase('ready','CoinGecko snapshot · '+body.pair+' · '+body.days+' days');
  }catch(e){
   if(version!==sequence)return;
   current=null;selected=null;
@@ -258,15 +256,11 @@ async function readBalances(address){
 $('filters').addEventListener('submit',load);
 $('retry').addEventListener('click',()=>{$('load').focus?.();return load();});
 $('empty-retry').addEventListener('click',()=>{$('load').focus?.();return load();});
-const openExample=()=>{$('mode').value='demo';$('load').focus?.();return load();};
-$('use-demo').addEventListener('click',openExample);
-$('start-demo').addEventListener('click',openExample);
 function clearSnapshot(){
  ++sequence;controller?.abort();current=null;selected=null;
- setPhase('idle',$('mode').value==='demo'?'Synthetic examples selected · not live data':'Live CoinGecko selected · no snapshot loaded');
+ setPhase('idle','No snapshot loaded.');
 }
-for(const id of ['mode','days'])$(id).addEventListener('change',clearSnapshot);
-$('historical').addEventListener('change',renderPools);
+$('days').addEventListener('change',clearSnapshot);
 $('position').addEventListener('input',()=>{announceExport('');calculate();});
 $('fee').addEventListener('input',()=>{announceExport('');calculate();});
 $('range').addEventListener('change',()=>{pref=rangeKey($('range').value);announceExport('');renderPools();});
@@ -305,7 +299,7 @@ $('export').addEventListener('click',()=>{
   'SPYx 24h volume '+money(rwa.token.volume24)+' · pool liquidity '+money(rwa.token.reserveUSD),
   basis?'Basis vs entered SPY reference '+money(basis.ref)+(basis.at?' ('+basis.at+')':'')+(basis.mult!==1?' with multiplier '+basis.mult:'')+': '+(basis.bps>=0?'+':'')+basis.bps.toFixed(0)+' bps':'Basis: no SPY reference entered; not computed.',
  ]:basisMemo(rwa);
- const memo=['# Range Almanac scenario','Source mode: '+(current.mode==='demo'?'synthetic demonstration, not real data':'CoinGecko snapshot'),'Pair: '+current.pair,'Pool: '+selected.id+' / '+selected.venue+' ('+modelLabel(selected.model)+')','Window: '+current.days+' days',
+ const memo=['# Range Almanac scenario','Source: CoinGecko snapshot','Pair: '+current.pair,'Pool: '+selected.id+' / '+selected.venue+' ('+modelLabel(selected.model)+')','Window: '+current.days+' days',
   'Position range: '+range.label+(m.bounds&&m.bounds.pb!==Infinity?' · '+money(m.bounds.pa)+' → '+money(m.bounds.pb):''),
   'Capital efficiency vs full range: '+(Number.isFinite(m.efficiency)?m.efficiency.toFixed(2)+'×':'Unavailable'),
   'Days in range (daily closes): '+(Number.isFinite(m.daysInRange)?m.daysInRange+' / '+m.daysTotal:'Unavailable'),

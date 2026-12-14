@@ -1,11 +1,51 @@
 # Range Almanac — Solana Liquidity Research Desk
 
+**Submission description:** Compare Solana liquidity pools before you commit capital. Range Almanac shows how price ranges change fee exposure and impermanent loss, then exports the assumptions and sources behind the decision.
+
+**Track:** [Trading & Financial Markets](https://superteam.fun/earn/listing/long-tail-trading-and-financial-markets-with-coingecko-data/)
+
+## Why this matters
+
+A liquidity provider choosing where to put $1,000 needs to know more than the pool's advertised yield. Two SOL/USDC pools can have very different fee tiers, trading activity and range exposure. Range Almanac helps the provider compare the same position across pools, see when it would stop earning fees, and share a risk memo that another person can review.
+
+| What the judge can check | How to verify |
+|---|---|
+| Pool comparison and range risk | Load the live 30-day snapshot, pick a pool and switch between Wide and Tight. The scenario shows fee estimates, impermanent loss and time in range. |
+| Wallet sizing and SPYx basis | Read a public Solana wallet to size a position. Enter a dated SPY price from a broker to compare it with the live SPYx mark. |
+| Reproducible decision | Export the Markdown memo. It records the selected pool, modeled assumptions and source links. |
+
+**If the demo is unavailable:** Start with the [screenshots](docs/screenshots/README.md) and the [walkthrough](docs/demo-script.md). Run `npm test` to check the range math, basis validation and terminal behavior. [Scenario math](public/clmm.mjs) and the [provider adapters](server.mjs) are the code entry points.
+
+### Live browser evidence
+
+These captures show the hosted app with live data at the time of testing. Market values can change.
+
+[Landing page](docs/screenshots/judge-landing.jpg) · [Live pools](docs/screenshots/judge-live-pools.jpg)
+
+### How CoinGecko API is used
+
+CoinGecko provides the Solana pool universe, price candles, volume and liquidity, and the SPYx token mark.
+
+### How Solana is used
+
+Venue APIs and Solana RPC supply pool parameters and public wallet balances. The app uses those inputs for its own fee and range models. The SPY leg is analyst-supplied because the app has no independent equity feed.
+
+**Deployed program used by the project:** Orca Whirlpools on Solana mainnet, `whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc`. Range Almanac analyzes pools from this third-party program and other venues. The repository is a read-only application. [Mainnet Explorer](https://explorer.solana.com/address/whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc) · [Orca deployment reference](https://github.com/orca-so/whirlpools#whirlpools)
+
+### Built during the December 1–15 window
+
+The range-aware LP planner, live venue fee and active-liquidity inputs, SPYx basis calculator, wallet sizing and cited risk memo.
+
+**Judging focus:** Show the same position across ranges. Point out fee, liquidity and price-window assumptions before explaining the result.
+
+**Pitch:** “Before you deposit into a Solana pool, see what the fee estimate leaves out. Compare the same position across pools, change the range, and export the decision with its sources.”
+
 **Track:** Trading & Financial Markets (Long Tail)  
 Independent entry: compare live Solana LP pools with **range-aware concentrated-liquidity (CLMM) math**, live venue fee tiers, and fee share based on active liquidity. Track a **live SPYx (tokenized S&P 500) mark** from CoinGecko, read a real wallet's SOL/USDC balances, and export a risk memo with a **non-custodial rebalance plan**. No transaction is built, signed, or sent.
 
 **Live demo:** https://risk-ledger-nine.vercel.app now serves the Range Almanac redesign from `main`. The repository and demo URL are unchanged. To run it yourself, use the local setup below.
 
-> **Honesty:** Synthetic demo is labeled and is **not** CoinGecko data. Live CoinGecko mode is **fail-closed** without a server key and never invents TVL, IL, volume, fee tiers, or prices. In live mode, SPYx prices, volume, and liquidity come from CoinGecko. No independent NYSE Arca SPY feed is connected, so basis is computed only from a SPY reference price that the analyst enters. The +1.00% basis card appears only in the synthetic demo.
+> **Data limits:** The app displays an unavailable state without a server key. TVL, volume, fee tiers and prices come from the available providers. IL is a modeled estimate. In live mode, SPYx prices, volume, and liquidity come from CoinGecko. No independent NYSE Arca SPY feed is connected, so basis is computed only from a SPY reference price that the analyst enters.
 
 ### What to verify if a server-side live key is configured (SOL / USDC, 30 days)
 
@@ -37,8 +77,8 @@ npm run dev                   # http://127.0.0.1:3811
 
 Optional: set `PORT` in `.env` if `3811` is taken. For live pools later, set server-only `COINGECKO_API_KEY` (never `NEXT_PUBLIC_` / `VITE_`).
 
-**Judge path (hosted):** open https://risk-ledger-nine.vercel.app → **Live CoinGecko** → Load pools → pick a pool → switch **Position range** → paste any Solana address under the wallet panel → **Read balances** → review the rebalance plan → enter a SPY reference in the SPYx card → **Export risk memo**.  
-**Local preview (no key):** the research desk starts empty. Choose **Open synthetic example** for explicit fixtures, or select **Live CoinGecko** → **Load pools** to verify that missing live access fails closed without substituted figures.
+**Judge path (hosted):** open https://risk-ledger-nine.vercel.app → Load pools → pick a pool → switch **Position range** → paste any Solana address under the wallet panel → **Read balances** → review the rebalance plan → enter a SPY reference in the SPYx card → **Export risk memo**.
+**Local preview (no key):** the research desk starts empty. Choose **Load pools** to request live data. Missing provider access is shown as an error.
 
 ---
 
@@ -46,7 +86,6 @@ Optional: set `PORT` in `.env` if `3811` is taken. For live pools later, set ser
 
 | Mode | Behavior |
 |------|----------|
-| **Synthetic demo** | Local fixtures only. Sources say “Synthetic local scenario”. Not CoinGecko. |
 | **Live CoinGecko** | Server BFF `GET /api/coingecko/terminal?mode=live` calls Pro onchain paths with `x-cg-pro-api-key`. |
 
 **Live endpoints (relative to allowlisted `COINGECKO_BASE_URL`, default `https://pro-api.coingecko.com/api/v3`):**
