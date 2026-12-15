@@ -21,7 +21,7 @@ A high advertised APR tells you little about your own position. A tight range ca
 
 | Item | Result |
 |---|---|
-| Tests | `npm test`: 29/29 passing (range IL, fee model, basis, peers, survivorship, fail-closed live adapter, HTTP contract) |
+| Tests | `npm test`: 31/31 passing (range IL, fee model, basis, peers, survivorship, fail-closed live adapter, HTTP contract, unsigned rebalance-swap preview) |
 | Live runs on the deployed site, 14 Dec 2026 (UTC) | 7-day, 30-day and 90-day snapshots: 4 pools each with 8 / 31 / 91 daily candles; survivorship check: 7 SOL/USDC pools listed on pages 1–3, 4 analysed, 0 under $1k 24h volume |
 | Wallet reads (live) | 3 public mainnet wallets read through `/api/wallet/balances` (CLZgo6…, 5HmfQs…, ecvspN…), each returning SOL, USDC and slot |
 | Cross-issuer check (live, 20:39 UTC) | SPYx $707.06 vs Ondo SPYON $704.28 (+39 bps) and Robinhood SPY token $700.33 (+96 bps) |
@@ -46,7 +46,8 @@ All CoinGecko calls are made server-side in [`server.mjs`](server.mjs) (function
 - Pools are identified by mainnet mint addresses (WSOL, USDC, SPYx `XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W`), never by symbol.
 - Raydium CLMM active liquidity and price are read from the PoolState account over Solana RPC; Orca Whirlpool liquidity comes from the Orca API. Both feed the fee-share model in [`public/clmm.mjs`](public/clmm.mjs).
 - Wallet sizing: Phantom/Solflare connect or a pasted address → `getBalance` + `getTokenAccountsByOwner` (USDC) over Solana RPC → position size and a rebalance plan (target SOL/USDC split and the swap needed).
-- Range Almanac is read-only by design: it signs and sends nothing, so it has no Devnet transactions. Its end-to-end evidence is the set of live runs below.
+- **Unsigned rebalance-swap preview** (`/api/rebalance/preview`, `server.mjs` `rebalancePreview()`): for the swap the plan needs, Jupiter builds the exact transaction for that wallet, the server checks that every signature slot is still empty, and Solana RPC runs `simulateTransaction` with signature verification off. The page shows the route, minimum output, transaction size and version, compute units and the programs it would call, or the simulation error (for example when the wallet lacks the input token). Range Almanac never holds a key, never requests a signature and never sends a transaction. Checked live on 15 Dec 2026 against wallet `CLZgo6…`: a 0.5 SOL → USDC preview simulated successfully (79,027 compute units, unsigned v0 transaction, 559 bytes); a 20 USDC → SOL preview showed the simulation error instead.
+- Range Almanac is read-only by design: it signs and sends nothing (the swap preview is built and simulated unsigned), so it has no Devnet transactions. Its end-to-end evidence is the set of live runs below.
 
 ## Limitations
 
@@ -54,7 +55,7 @@ All CoinGecko calls are made server-side in [`server.mjs`](server.mjs) (function
 - Meteora DLMM active-bin liquidity is not read; DLMM uses the labelled pool-average fee model.
 - One pair (SOL/USDC). Survivorship counts cover CoinGecko's first three result pages, and only four pools are modelled.
 - Fees are judged on daily closes with today's active liquidity held constant; swap fees and slippage are excluded from the rebalance plan.
-- The rebalance plan is advisory; no rebalance transaction is built.
+- The rebalance plan is advisory. The swap step can be previewed as an unsigned Jupiter transaction simulated on Solana RPC; the liquidity-deposit step (opening the CLMM position) is not built.
 
 ## Estimate conventions (math footnotes)
 

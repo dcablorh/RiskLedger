@@ -170,7 +170,7 @@ function planLines(){
   'Deploy '+money(plan.deployUSD)+(plan.capped?' (capped at wallet value)':'')+' as '+num(plan.targetSol)+' SOL + '+num(plan.targetUsdc,2)+' USDC ('+(plan.solShare*100).toFixed(1)+'% / '+((1-plan.solShare)*100).toFixed(1)+'% by value).',
   plan.swap?'Swap first: ~'+num(plan.swap.amountIn,plan.swap.from==='USDC'?2:4)+' '+plan.swap.from+' → ~'+num(plan.swap.amountOut,plan.swap.to==='USDC'?2:4)+' '+plan.swap.to+' (before swap fees and slippage).':'No swap needed: the wallet already holds enough of each token.',
   'Keep '+num(plan.reserveSol)+' SOL for network fees.',
-  'Non-custodial plan only: Range Almanac builds no transaction and requests no signature.',
+  'Non-custodial plan: Range Almanac requests no signature. Use "Preview unsigned swap" to see the exact transaction Jupiter would build for this swap, simulated on Solana RPC without signing.',
  ];
  return {plan,lines};
 }
@@ -178,6 +178,28 @@ function renderPlan(){
  const out=planLines();
  $('plan').hidden=!out;
  if(out)$('plan-list').replaceChildren(...out.lines.map(l=>node('li',l)));
+ const swap=out?.plan?.swap, addr=balances?.address;
+ $('preview-swap').hidden=!(swap&&addr);
+ $('preview-out').replaceChildren();
+}
+const PROGRAM_NAMES={ComputeBudget111111111111111111111111111111:'Compute Budget',ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL:'Associated Token',['11111111111111111111111111111111']:'System',TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA:'SPL Token',JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4:'Jupiter v6'};
+async function previewSwap(){
+ const out=planLines(), swap=out?.plan?.swap, addr=balances?.address;
+ if(!swap||!addr)return;
+ const btn=$('preview-swap'), box=$('preview-out');
+ btn.disabled=true;box.replaceChildren(node('li','Asking Jupiter to build the swap and Solana RPC to simulate it…'));
+ try{
+  const q=new URLSearchParams({wallet:addr,from:swap.from,amount:String(Number(swap.amountIn.toFixed(swap.from==='USDC'?6:9)))});
+  const r=await fetch('/api/rebalance/preview?'+q);const b=await r.json();
+  if(!r.ok)throw new Error(b.error||'Preview unavailable.');
+  const t=b.transaction,s=b.simulation,qq=b.quote;
+  box.replaceChildren(
+   node('li','Route: '+num(qq.inAmount,b.from==='USDC'?2:4)+' '+b.from+' → '+num(qq.outAmount,b.to==='USDC'?2:4)+' '+b.to+' (minimum '+num(qq.minOut,b.to==='USDC'?2:4)+' after '+(qq.slippageBps/100)+'% slippage) via '+(qq.route.join(' → ')||'Jupiter')+'; price impact '+qq.priceImpactPct+'%.'),
+   node('li','Transaction: '+t.version+', '+t.bytes+' bytes, '+t.signatureSlots+' signature slot'+(t.signatureSlots===1?'':'s')+', all empty (unsigned).'),
+   node('li',s.ran?(s.ok?'Simulation: would succeed, '+(s.unitsConsumed??'?')+' compute units, '+s.programs.length+' top-level program'+(s.programs.length===1?'':'s')+' ('+s.programs.map(p=>PROGRAM_NAMES[p]??p.slice(0,4)+'…').join(', ')+').':'Simulation: would fail ('+s.error+'). Nothing was sent.'):'Simulation: '+s.error),
+   node('li',b.note));
+ }catch(e){box.replaceChildren(node('li',e.message+' Nothing was built or signed.'));}
+ finally{btn.disabled=false;}
 }
 function renderBasis(){
  const rwa=current?.rwa;
@@ -272,6 +294,7 @@ $('position').addEventListener('input',()=>{announceExport('');calculate();});
 $('fee').addEventListener('input',()=>{announceExport('');calculate();});
 $('range').addEventListener('change',()=>{pref=rangeKey($('range').value);announceExport('');renderPools();});
 for(const id of ['spy-ref','spy-mult','spy-ref-at'])$(id).addEventListener('input',calcBasis);
+$('preview-swap').addEventListener('click',()=>void previewSwap());
 $('wallet-form').addEventListener('submit',e=>{e.preventDefault();const a=$('wallet-address').value.trim();if(a)readBalances(a);else $('wallet-state').textContent='Paste a Solana wallet address or connect a wallet.';});
 $('wallet').addEventListener('click',async()=>{
  if(walletBusy)return;

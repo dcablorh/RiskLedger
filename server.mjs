@@ -221,6 +221,55 @@ export async function rwaLive(cg){
   };
 }
 
+const JUP_QUOTE='https://lite-api.jup.ag/swap/v1/quote', JUP_SWAP='https://lite-api.jup.ag/swap/v1/swap';
+function compactU16(b,o){let v=0,s=0,i=0;for(;i<3;i++){const x=b[o+i];v|=(x&0x7f)<<s;s+=7;if(!(x&0x80))break;}return [v,o+i+1];}
+/** Inspect a serialized transaction: signature slots, whether every slot is still empty, and the message version. */
+export function inspectUnsigned(bytes){
+  const [n,off]=compactU16(bytes,0);
+  if(!(n>=1&&n<=8)||bytes.length<off+64*n+4)return null;
+  let empty=true;for(let i=off;i<off+64*n;i++)if(bytes[i]!==0){empty=false;break;}
+  const m=bytes[off+64*n];
+  return {signatureSlots:n,unsigned:empty,version:(m&0x80)?'v'+(m&0x7f):'legacy',bytes:bytes.length};
+}
+/**
+ * Unsigned rebalance-swap preview: Jupiter builds the swap for this wallet, Solana RPC simulates it with
+ * signature verification off. Range Almanac never holds a key, never signs and never sends.
+ */
+export async function rebalancePreview({wallet,from,amount},{env=process.env,fetcher=fetch,now=Date.now()}={}){
+  if(typeof wallet!=='string'||!address.test(wallet))throw new UpstreamError(400,'Enter a valid Solana wallet address.');
+  if(from!=='SOL'&&from!=='USDC')throw new UpstreamError(400,'The swap must be from SOL or USDC.');
+  const amt=positive(amount);
+  if(amt===null||amt>(from==='SOL'?100000:10000000))throw new UpstreamError(400,'Enter a positive swap amount.');
+  const inputMint=from==='SOL'?SOL:USDC, outputMint=from==='SOL'?USDC:SOL;
+  const raw=BigInt(Math.floor(amt*(from==='SOL'?1e9:1e6)));
+  if(raw<=0n)throw new UpstreamError(400,'The swap amount rounds to zero.');
+  let quote,built;
+  try{
+    quote=await getJSON(JUP_QUOTE+'?inputMint='+inputMint+'&outputMint='+outputMint+'&amount='+raw+'&slippageBps=50&restrictIntermediateTokens=true',fetcher);
+    if(!quote?.outAmount)throw new Error('no route');
+    built=await getJSON(JUP_SWAP,fetcher,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({quoteResponse:quote,userPublicKey:wallet,wrapAndUnwrapSol:true,dynamicComputeUnitLimit:true})});
+    if(typeof built?.swapTransaction!=='string')throw new Error('no transaction');
+  }catch{throw new UpstreamError(502,'Jupiter did not return a route and swap transaction for this amount. Nothing was built.');}
+  const bytes=Uint8Array.from(Buffer.from(built.swapTransaction,'base64'));
+  const shape=inspectUnsigned(bytes);
+  if(!shape||!shape.unsigned)throw new UpstreamError(502,'The returned transaction was not an unsigned transaction, so it is not shown.');
+  let simulation;
+  try{
+    const {json,host}=await rpc({jsonrpc:'2.0',id:1,method:'simulateTransaction',params:[built.swapTransaction,{encoding:'base64',sigVerify:false,replaceRecentBlockhash:true,commitment:'confirmed'}]},env,fetcher);
+    const v=json?.result?.value;
+    const logs=Array.isArray(v?.logs)?v.logs:[];
+    const programs=[...new Set(logs.map(l=>/^Program (\w{32,44}) invoke \[1\]$/.exec(l)?.[1]).filter(Boolean))];
+    simulation={ran:true,ok:v?.err==null,error:v?.err==null?null:JSON.stringify(v.err).slice(0,200),unitsConsumed:nonnegative(v?.unitsConsumed),programs,host,slot:json?.result?.context?.slot??null};
+  }catch{simulation={ran:false,ok:false,error:'Solana RPC could not simulate the transaction.',programs:[]};}
+  const dec=from==='SOL'?[9,6]:[6,9];
+  return {wallet,from,to:from==='SOL'?'USDC':'SOL',
+    quote:{inAmount:Number(quote.inAmount)/10**dec[0],outAmount:Number(quote.outAmount)/10**dec[1],minOut:Number(quote.otherAmountThreshold)/10**dec[1],slippageBps:quote.slippageBps,priceImpactPct:number(Number(quote.priceImpactPct)*100),route:(quote.routePlan||[]).map(r=>r?.swapInfo?.label).filter(Boolean)},
+    transaction:{...shape,base64:built.swapTransaction,lastValidBlockHeight:built.lastValidBlockHeight??null},
+    simulation,
+    sources:[{label:'Jupiter quote + swap (lite-api.jup.ag/swap/v1)',at:new Date(now).toISOString()},{label:'Solana RPC simulateTransaction (sigVerify off, recent blockhash replaced)',host:simulation.host??null}],
+    note:'Unsigned preview. Range Almanac holds no key, requested no signature and sent nothing. The swap only happens if you sign it in your own wallet.'};
+}
+
 export async function walletBalances(addr,{env=process.env,fetcher=fetch,now=Date.now()}={}){
   if(typeof addr!=='string'||!address.test(addr))throw new UpstreamError(400,'Enter a valid Solana wallet address.');
   let out;
@@ -328,6 +377,10 @@ export function makeServer({env=process.env,fetcher=fetch,venueFetcher=fetcher,a
   if(url.pathname==='/api/wallet/balances'){
    try{return json(200,await walletBalances(url.searchParams.get('address')??'',{env,fetcher:venueFetcher}));}
    catch(e){return json(e instanceof UpstreamError?e.status:500,{error:e instanceof UpstreamError?e.message:'Balances are unavailable.'});}
+  }
+  if(url.pathname==='/api/rebalance/preview'){
+   try{return json(200,await rebalancePreview({wallet:url.searchParams.get('wallet')??'',from:url.searchParams.get('from')??'',amount:url.searchParams.get('amount')??''},{env,fetcher:venueFetcher}));}
+   catch(e){return json(e instanceof UpstreamError?e.status:500,{error:e instanceof UpstreamError?e.message:'The preview is unavailable. Nothing was built or signed.'});}
   }
   if(url.pathname==='/api/coingecko/terminal'){
    const mode=url.searchParams.get('mode')??'live', days=Number(url.searchParams.get('days')??'30');
