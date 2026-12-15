@@ -1,12 +1,16 @@
-# Range Almanac screen captures
+# Range Almanac screenshots
 
-- [Desktop, before choosing data](range-almanac-desktop.webp)
-- [Mobile, before choosing data](range-almanac-mobile.webp)
-- [Explicit synthetic example](range-almanac-synthetic.webp)
+Captured from the live deployment at https://risk-ledger-nine.vercel.app with live CoinGecko data on 14 and 15 Dec 2026.
 
-These files are captured from the new local source preview. Synthetic values
-are not live market data and are labeled in the interface.
+| File | What it shows |
+| --- | --- |
+| range-almanac-01-home.png | Home: open a pool snapshot |
+| range-almanac-02-research-desk.png | Full-page capture of the research desk |
+| live-01-pools.png | Pools with the survivorship count |
+| live-02-meteora-fallback.png | Meteora pool using the labelled pool-average fallback |
+| live-03-spyx-basis.png | SPYx basis and peers (the 700.12 SPY figure is an example input) |
+| judge-landing.jpg, judge-live-pools.jpg | Earlier live captures of the landing page and pool list |
+| range-almanac-desktop.webp, range-almanac-mobile.webp, range-almanac-synthetic.webp | Layout previews from the redesign. The synthetic one uses labelled example values, not market data. |
+| 01-terminal-demo.png to 05-wallet-plan.png | Archive captures from the earlier interface (named RiskLedger), kept as history. |
 
-The numbered PNGs are historical images from the previously published
-RiskLedger surface and are retained as archive evidence. They do not show
-Range Almanac or prove a current live deployment.
+Prices in any capture are as of the capture time.

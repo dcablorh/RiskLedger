@@ -19,6 +19,8 @@
 
 Range Almanac helps Solana liquidity providers compare **what a pool might earn in fees with what the same position might lose versus holding SOL and USDC**. Set a position size, compare pools and price ranges, and export a risk memo with the data and assumptions behind the comparison.
 
+Range Almanac is the product name. The repository and the Vercel project keep the original `RiskLedger` slug (`risk-ledger-nine.vercel.app`).
+
 Submitted to the Superteam Earn **Long Tail** hackathon (Superteam x CoinGecko). Data by CoinGecko API.
 
 ## Why it matters
@@ -97,7 +99,7 @@ All CoinGecko calls are made server-side in [`server.mjs`](server.mjs) (function
 - Raydium CLMM active liquidity and price are read from the PoolState account over Solana RPC; Orca Whirlpool liquidity comes from the Orca API. Both feed the fee-share model in [`public/clmm.mjs`](public/clmm.mjs).
 - Wallet sizing: Phantom/Solflare connect or a pasted address → `getBalance` + `getTokenAccountsByOwner` (USDC) over Solana RPC → position size and a rebalance plan (target SOL/USDC split and the swap needed).
 - **Unsigned rebalance-swap preview** (`/api/rebalance/preview`, `server.mjs` `rebalancePreview()`): for the swap the plan needs, Jupiter builds the exact transaction for that wallet, the server checks that every signature slot is still empty, and Solana RPC runs `simulateTransaction` with signature verification off. The page shows the route, minimum output, transaction size and version, compute units and the programs it would call, or the simulation error (for example when the wallet lacks the input token). Range Almanac never holds a key, never requests a signature and never sends a transaction. Checked live on 15 Dec 2026 against wallet `CLZgo6…`: a 0.5 SOL → USDC preview simulated successfully (79,027 compute units, unsigned v0 transaction, 559 bytes); a 20 USDC → SOL preview showed the simulation error instead.
-- Range Almanac is read-only by design: it signs and sends nothing (the swap preview is built and simulated unsigned), so it has no Devnet transactions. Its end-to-end evidence is the set of live runs below.
+- Range Almanac is read-only by design: it signs and sends nothing (the swap preview is built and simulated unsigned), so it has no Devnet transactions. Its end-to-end evidence is the set of live runs in the Evidence section above.
 
 ## Limitations
 

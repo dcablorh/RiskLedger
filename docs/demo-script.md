@@ -1,33 +1,31 @@
-# ≤3 min demo script — Range Almanac (fail-closed)
+# Range Almanac: demo walkthrough (3 minutes or less)
+
+Live app: https://risk-ledger-nine.vercel.app. Keep the footer **Data by CoinGecko API** visible while recording.
 
 ## 60-second judging cut
 
 | Time | What to say and show |
 |---|---|
-| 0–10 seconds | Two SOL/USDC pools can quote similar yield while exposing an LP to very different range risk. |
-| 10–40 seconds | Load a live snapshot, pick one active pool and switch between Wide and Tight. Read the fee estimate, loss versus holding, and days in range. |
-| 40–60 seconds | Open the exported Markdown memo and point to the fee source, position inputs and price window. The memo records the assumptions behind the estimate. |
+| 0–10 seconds | Two SOL/USDC pools can advertise similar yield while exposing a liquidity provider to very different range risk. |
+| 10–40 seconds | Choose **30 days** and **Load pools**, pick an active pool and switch between **Wide (±25%)** and **Tight (±10%)**. Read the fee estimate, the loss versus holding, and the days in range. |
+| 40–60 seconds | Choose **Export risk memo** and open the Markdown. Point to the fee source, position inputs, price window and sources. |
 
-**If the live demo is down:** Use the saved pool capture and point at the fee and range fields. The repository also contains tests for out-of-range positions and missing venue fees.
+**If the live demo is down:** use the screenshots in [docs/screenshots](screenshots/README.md) and point at the fee and range fields. The repository tests cover out-of-range positions, missing venue fees and the fail-closed live adapter.
 
-In the redesign, open the research desk, choose **Live CoinGecko** or explicitly open synthetic examples, and load the snapshot. Record with the footer **Data by CoinGecko API** visible. Prefer **Synthetic demo** for numbers; show Live only to prove honesty if the Analyst key is not bound.
+## Full walkthrough
 
-| Time (UTC clock ok) | On camera |
-|---------------------|-----------|
-| **0:00–0:20** | Problem: marketing fee APR hides path-dependent IL; survivor dashboards drop dead pools. Name the product **Range Almanac**. |
-| **0:20–1:10** | Source = **Synthetic demo**, window 30d → **Load pools** → pick a pool → set position USD + fee bps → point at fee estimate, IL vs hold, net. Say aloud: “These figures are synthetic fixtures, not live CoinGecko.” |
-| **1:10–1:35** | Check **Include historical example**. State clearly: fictional row, **not** proof a real pool failed or that CoinGecko retained dead-pool history. |
-| **1:35–2:05** | SPYx / NYSE Arca SPY card. Say: “**+1.00% uses two made-up prices.** Citations verify product identity and method only — not a live basis quote.” |
-| **2:05–2:35** | Switch Source to **Live CoinGecko** → Load. **If no key:** show the fail-closed error (“server-side CoinGecko Pro key…”) and that demo was **not** substituted. **If key bound:** show real SOL/USDC pools + citations; verify any sourced venue fee tier or enter a documented fee tier when unavailable. |
-| **2:35–3:00** | **Export risk memo** → open Markdown → attribution line + “No transaction created.” Close: CoinGecko (when keyed) cites the path; Solana mint identity is explicit; this build does not sign or settle. |
+| Time | On screen | Say |
+|---|---|---|
+| 0:00–0:20 | Home | Advertised APR hides path-dependent impermanent loss, and dashboards that list only surviving pools hide the rest. This is Range Almanac. |
+| 0:20–1:10 | Source **Live CoinGecko**, window 30 days, **Load pools**, select a pool, set a position size | Fees count only on in-range days; impermanent loss is worked out over the same window. Show the net result versus holding. |
+| 1:10–1:35 | Survivorship count | The count shows how many SOL/USDC pools CoinGecko listed, how many were analysed and how many traded under $1,000 in 24 hours. Only four pools are modelled, so the snapshot is not survivorship-free. |
+| 1:35–2:05 | SPYx card | SPYx is compared with other issuers' tokenized S&P 500 products. Basis against SPY is computed only from a SPY reference price you type, and is labelled user-supplied. |
+| 2:05–2:35 | Wallet sizing and rebalance plan: paste a public wallet, then **Preview unsigned swap** | The plan sizes a position from the wallet's SOL and USDC balances. The preview shows the Jupiter route and a Solana RPC simulation. Nothing is signed or sent. |
+| 2:35–3:00 | **Export risk memo** | The memo records the assumptions and sources. Range Almanac is read-only and creates no transaction. |
 
 ## Do not say on camera
 
-- That synthetic APR/IL is live market data  
-- “Survivorship-free” without a retained dead/delisted series proof  
-- That SPYx/SPY prices are live  
-- That wallet connect moved funds or built a rebalance tx  
-
-## After recording
-
-Paste the unlisted video URL into the README **Demo video link** line and the Earn Trading form.
+- That the estimates are a return forecast or financial advice.
+- "Survivorship-free". Only the first three CoinGecko result pages are counted.
+- That the SPY basis comes from a live NYSE Arca quote. It uses a price the user enters.
+- That the rebalance preview opens a position. The liquidity-deposit step is not built.
